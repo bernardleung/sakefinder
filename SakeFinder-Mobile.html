@@ -1,0 +1,3315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SakeFinder.ca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&family=Shippori+Mincho:wght@400;600;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* ─── TOKENS ─── */
+:root {
+  --ink: #1a1008;
+  --rice: #f5f0e8;
+  --parchment: #ede5d2;
+  --vermillion: #c0392b;
+  --gold: #b8922a;
+  --celadon: #7a9e8e;
+  --mist: #d4cfc6;
+  --shadow: rgba(26,16,8,0.14);
+  --nav-h: 56px;
+  --bottom-h: 72px;
+  --search-h: 120px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--rice);
+  color: var(--ink);
+  font-family: 'Noto Serif JP', serif;
+  /* Rice paper texture */
+  background-image:
+    repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(180,160,120,.03) 2px,rgba(180,160,120,.03) 4px),
+    repeating-linear-gradient(90deg,transparent,transparent 8px,rgba(180,160,120,.02) 8px,rgba(180,160,120,.02) 16px);
+}
+
+/* ════════════════════════════════
+   MOBILE LAYOUT (default)
+   ════════════════════════════════ */
+
+/* ─── TOP NAV ─── */
+.top-nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--nav-h);
+  background: var(--ink);
+  border-bottom: 2px solid var(--vermillion);
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  gap: 0.75rem;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.logo-kanji { font-family:'Shippori Mincho',serif; font-size:1.4rem; color:var(--vermillion); }
+.logo-text  { font-family:'Shippori Mincho',serif; font-size:1rem; color:var(--rice); font-weight:800; letter-spacing:.04em; }
+.logo-tld   { color:var(--gold); font-size:.78rem; }
+
+.nav-spacer { flex:1; }
+
+/* Desktop toggle button */
+.view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.15);
+  color: var(--mist);
+  padding: 0.35rem 0.75rem;
+  border-radius: 20px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.view-toggle:hover, .view-toggle:active {
+  background: var(--vermillion);
+  border-color: var(--vermillion);
+  color: #fff;
+}
+.view-toggle svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:1.8; }
+
+/* ─── SEARCH BAR (fixed below nav) ─── */
+.search-wrap {
+  position: fixed;
+  top: var(--nav-h);
+  left: 0; right: 0;
+  background: var(--ink);
+  padding: 0.75rem 1rem 0.6rem;
+  z-index: 99;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+
+.search-bar {
+  display: flex;
+  border: 1.5px solid var(--gold);
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(245,240,232,.07);
+  transition: border-color .2s;
+  margin-bottom: 0.55rem;
+}
+.search-bar:focus-within { border-color: var(--vermillion); }
+
+.search-bar input {
+  flex:1; background:transparent; border:none; outline:none;
+  padding: .65rem 1rem;
+  color: var(--rice);
+  font-family: 'Noto Serif JP', serif;
+  font-size: .9rem;
+  min-width: 0;
+}
+.search-bar input::placeholder { color: rgba(245,240,232,.35); }
+
+.search-bar button {
+  background: var(--vermillion);
+  border: none; color:#fff;
+  padding: 0 1.1rem;
+  cursor: pointer;
+  font-family: 'DM Mono', monospace;
+  font-size: .7rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ─── Province dropdown ─── */
+.province-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.province-select-wrap select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--gold);
+  font-family: 'DM Mono', monospace;
+  font-size: .72rem;
+  letter-spacing: .05em;
+  padding: .65rem .5rem .65rem 1rem;
+  padding-right: 1.6rem;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 130px;
+}
+
+.province-select-wrap select option {
+  background: #1a1008;
+  color: var(--rice);
+  font-size: .8rem;
+}
+
+.select-chevron {
+  position: absolute;
+  right: .3rem;
+  width: 12px;
+  height: 12px;
+  stroke: var(--gold);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.search-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(184,146,42,.4);
+  flex-shrink: 0;
+}
+
+.filter-chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.filter-chips::-webkit-scrollbar { display:none; }
+
+.chip {
+  flex-shrink: 0;
+  background: rgba(245,240,232,.08);
+  border: 1px solid rgba(245,240,232,.15);
+  color: var(--mist);
+  padding: .22rem .7rem;
+  border-radius: 20px;
+  font-size: .62rem;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .06em;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.chip.active {
+  background: var(--vermillion);
+  border-color: var(--vermillion);
+  color: #fff;
+}
+
+/* ─── TABS (List / Map) ─── */
+.view-tabs {
+  position: fixed;
+  top: calc(var(--nav-h) + var(--search-h));
+  left: 0; right: 0;
+  background: var(--parchment);
+  border-bottom: 1px solid var(--mist);
+  display: flex;
+  z-index: 98;
+  overflow-x: auto;
+}
+.tab-btn {
+  flex: 1;
+  min-width: 0;
+  padding: .55rem 0;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #999;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  color: var(--vermillion);
+  border-bottom-color: var(--vermillion);
+  background: rgba(192,57,43,.04);
+}
+#tab-data { color: var(--gold); border-bottom-color: transparent; }
+#tab-data:hover, #tab-data:active { background: rgba(184,146,42,.1); border-bottom-color: var(--gold); }
+.tab-btn svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:1.8; flex-shrink:0; }
+
+/* ─── CONTENT PANELS ─── */
+.tab-offset { height: calc(var(--nav-h) + var(--search-h) + 38px); }
+
+.panel {
+  position: fixed;
+  top: calc(var(--nav-h) + var(--search-h) + 38px);
+  left: 0; right: 0;
+  bottom: var(--bottom-h);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: none;
+}
+.panel.active { display: block; }
+
+/* ─── RESULTS LIST ─── */
+#listPanel {
+  background: var(--parchment);
+}
+
+.section-label {
+  padding: .5rem 1rem;
+  background: var(--parchment);
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-bottom: 1px solid var(--mist);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.result-card {
+  background: var(--parchment);
+  border-bottom: 1px solid rgba(180,160,120,.3);
+  padding: .9rem 1rem;
+  cursor: pointer;
+  transition: background .15s;
+  display: flex;
+  gap: .85rem;
+  align-items: flex-start;
+  position: relative;
+}
+.result-card:active { background: rgba(180,160,120,.2); }
+.result-card.selected { background: rgba(192,57,43,.05); border-left: 3px solid var(--vermillion); }
+
+/* ─── Logo thumbnail (replaces bottle-thumb) ─── */
+.logo-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+
+/* ─── New card heading hierarchy ─── */
+.card-store-heading {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+  margin-bottom: .18rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-bottle-sub {
+  font-family: 'Noto Serif JP', serif;
+  font-size: .82rem;
+  font-weight: 400;
+  color: #5a4a35;
+  margin-bottom: .08rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-brewery-line {
+  font-size: .65rem;
+  color: #a89878;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .03em;
+  margin-bottom: 0;
+}
+
+.card-body { flex:1; min-width:0; }
+
+.card-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap; overflow:hidden; text-overflow:ellipsis;
+  margin-bottom: .12rem;
+}
+.card-brewery {
+  font-size: .67rem;
+  color: #7a6a55;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .03em;
+  margin-bottom: .45rem;
+}
+.card-meta {
+  display:flex; gap:.4rem; align-items:center; flex-wrap:wrap;
+}
+
+.tag {
+  font-size:.58rem; font-family:'DM Mono',monospace;
+  letter-spacing:.05em; padding:.12rem .45rem;
+  border-radius:2px; text-transform:uppercase;
+}
+.tag-type    { background:rgba(122,158,142,.2); color:var(--celadon); }
+.tag-in      { background:rgba(80,160,100,.15); color:#3a8a4a; }
+.tag-low     { background:rgba(184,146,42,.15); color:var(--gold); }
+.tag-out     { background:rgba(192,57,43,.12); color:var(--vermillion); }
+
+.card-right {
+  display:flex; flex-direction:column; align-items:flex-end; gap:.4rem; flex-shrink:0;
+}
+.card-price {
+  font-family:'Shippori Mincho',serif; font-size:1.05rem; font-weight:700; color:var(--vermillion);
+}
+.card-dist {
+  font-size:.62rem; color:#aaa; font-family:'DM Mono',monospace;
+}
+
+/* ─── Store info block inside card ─── */
+.store-block {
+  margin-top: .55rem;
+  padding-top: .5rem;
+  border-top: 1px solid rgba(180,160,120,.3);
+  display: flex;
+  flex-direction: column;
+  gap: .22rem;
+}
+.store-block-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.store-type-badge {
+  font-size: .55rem;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  padding: .1rem .4rem;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.badge-liquor { background: rgba(184,146,42,.18); color: var(--gold); }
+.badge-resto  { background: rgba(122,158,142,.2);  color: var(--celadon); }
+
+.store-block-addr {
+  font-size: .68rem;
+  font-family: 'DM Mono', monospace;
+  color: #7a6a55;
+  letter-spacing: .02em;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.store-block-addr svg { width:10px; height:10px; stroke:#7a6a55; fill:none; stroke-width:2; flex-shrink:0; }
+
+.store-block-web {
+  font-size: .65rem;
+  font-family: 'DM Mono', monospace;
+  color: var(--vermillion);
+  text-decoration: none;
+  letter-spacing: .03em;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  width: fit-content;
+  transition: opacity .2s;
+}
+.store-block-web:hover { opacity: .7; }
+.store-block-web svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2; flex-shrink:0; }
+
+/* Suggestion divider */
+.suggest-divider {
+  padding: .6rem 1rem .4rem;
+  background: rgba(192,57,43,.04);
+  border-top: 2px dashed rgba(192,57,43,.2);
+  border-bottom: 1px solid rgba(192,57,43,.1);
+  font-family:'DM Mono',monospace; font-size:.6rem;
+  letter-spacing:.15em; text-transform:uppercase; color:var(--vermillion);
+  display:flex; align-items:center; gap:.5rem;
+}
+.suggest-divider::after { content:''; flex:1; height:1px; background:rgba(192,57,43,.2); }
+
+/* map panel fills its container */
+#mapPanel { background: #e8e3d8; }
+
+/* ─── Leaflet map panel ─── */
+#leaflet-map { width:100%; height:100%; }
+
+@keyframes pulse {
+  0%,100% { transform:translateX(-50%) scale(1); opacity:.5; }
+  50%      { transform:translateX(-50%) scale(2); opacity:0; }
+}
+
+/* Leaflet popup custom style */
+.leaflet-popup-content-wrapper {
+  border-radius: 6px !important;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18) !important;
+  font-family: 'Noto Serif JP', serif !important;
+  padding: 0 !important;
+  border: 1px solid #e8e0d0 !important;
+  overflow: hidden;
+}
+.leaflet-popup-content {
+  margin: 14px 16px !important;
+}
+.sake-popup .leaflet-popup-content-wrapper {
+  border-top: 3px solid #c0392b !important;
+}
+.leaflet-popup-tip-container { margin-top: -1px; }
+.leaflet-popup-tip { background: #fff !important; box-shadow: none !important; }
+.leaflet-popup-close-button {
+  color: #999 !important;
+  font-size: 18px !important;
+  padding: 6px 10px !important;
+}
+
+/* ─── BOTTOM DETAILS BAR ─── */
+.bottom-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: var(--bottom-h);
+  background: var(--ink);
+  border-top: 2px solid var(--vermillion);
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  gap: .75rem;
+  z-index: 100;
+  transition: all .3s;
+}
+
+.store-icon-sm {
+  width:34px; height:34px; background:var(--vermillion); border-radius:3px;
+  display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0;
+}
+.store-info { flex:1; min-width:0; }
+.store-name {
+  font-family:'Shippori Mincho',serif; font-size:.85rem; font-weight:600;
+  color:var(--rice); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.store-addr {
+  font-size:.6rem; font-family:'DM Mono',monospace; color:var(--mist);
+  letter-spacing:.03em; opacity:.65;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.store-status {
+  display:flex; flex-direction:column; align-items:flex-end; gap:.15rem; flex-shrink:0;
+}
+.status-row { display:flex; align-items:center; gap:.35rem; }
+.status-dot {
+  width:7px; height:7px; border-radius:50%; background:#3a8a4a;
+  animation: blink 2s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+.status-text {
+  font-size:.62rem; font-family:'DM Mono',monospace;
+  color:#5ab870; letter-spacing:.06em; text-transform:uppercase;
+}
+.store-hours { font-size:.58rem; font-family:'DM Mono',monospace; color:var(--mist); opacity:.6; }
+
+.bar-actions { display:flex; gap:.4rem; flex-shrink:0; }
+.bar-icon-btn {
+  width:30px; height:30px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12);
+  border-radius:50%; display:flex; align-items:center; justify-content:center;
+  color:var(--mist); cursor:pointer; font-size:.85rem; transition:all .2s;
+}
+.bar-icon-btn:active { background:var(--vermillion); border-color:var(--vermillion); color:#fff; }
+
+/* Scrollbar */
+#listPanel::-webkit-scrollbar { width:3px; }
+#listPanel::-webkit-scrollbar-thumb { background:var(--mist); border-radius:2px; }
+
+/* ─── SORT BAR ─── */
+.sort-bar {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .4rem 1rem;
+  background: var(--parchment);
+  border-bottom: 1px solid var(--mist);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sort-bar::-webkit-scrollbar { display: none; }
+.sort-label {
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #aaa;
+  flex-shrink: 0;
+}
+.sort-btn {
+  flex-shrink: 0;
+  background: rgba(245,240,232,.5);
+  border: 1px solid rgba(180,160,120,.25);
+  color: #7a6a55;
+  padding: .2rem .6rem;
+  border-radius: 2px;
+  font-size: .58rem;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+.sort-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--rice);
+}
+.sort-btn svg { width: 9px; height: 9px; stroke: currentColor; fill: none; stroke-width: 2; }
+.sort-spacer { flex: 1; }
+.results-count {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  color: #aaa;
+  letter-spacing: .06em;
+  flex-shrink: 0;
+}
+
+/* ─── FAVORITE BUTTON ─── */
+.fav-btn {
+  position: absolute;
+  top: .7rem;
+  right: .7rem;
+  width: 26px;
+  height: 26px;
+  background: rgba(245,240,232,.8);
+  border: 1px solid rgba(180,160,120,.3);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .2s;
+  flex-shrink: 0;
+  z-index: 2;
+}
+.fav-btn svg {
+  width: 13px; height: 13px;
+  stroke: #ccc;
+  fill: none;
+  stroke-width: 2;
+  transition: all .2s;
+}
+.fav-btn.active svg { stroke: var(--vermillion); fill: var(--vermillion); }
+.fav-btn:active { transform: scale(1.2); }
+
+/* ─── PRICE COMPARISON STRIP ─── */
+.price-strip {
+  background: rgba(192,57,43,.04);
+  border-bottom: 1px solid rgba(192,57,43,.1);
+  padding: .45rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.price-strip-label {
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--vermillion);
+  flex-shrink: 0;
+}
+.price-range-bar {
+  flex: 1;
+  height: 3px;
+  background: rgba(180,160,120,.25);
+  border-radius: 2px;
+  position: relative;
+  overflow: visible;
+}
+.price-range-fill {
+  position: absolute;
+  left: 0; top: 0; height: 100%;
+  background: linear-gradient(90deg, #3a8a4a, var(--gold), var(--vermillion));
+  border-radius: 2px;
+  transition: width .6s ease;
+}
+.price-range-min, .price-range-max {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+/* ─── SAKE DETAIL MODAL ─── */
+#detailModal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(26,16,8,.7);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+#detailModal.open {
+  display: flex;
+}
+.detail-sheet {
+  background: var(--rice);
+  border-radius: 14px 14px 0 0;
+  border-top: 3px solid var(--vermillion);
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 1.5rem 1.2rem 2rem;
+  animation: sheetUp .3s cubic-bezier(.22,1,.36,1);
+}
+@keyframes sheetUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+.detail-sheet::-webkit-scrollbar { width: 3px; }
+.detail-sheet::-webkit-scrollbar-thumb { background: var(--mist); }
+
+.detail-handle {
+  width: 36px; height: 4px;
+  background: var(--mist);
+  border-radius: 2px;
+  margin: 0 auto 1.2rem;
+}
+.detail-header {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+.detail-thumb {
+  width: 70px; height: 70px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2);
+}
+.detail-title-block { flex: 1; min-width: 0; }
+.detail-sake-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: .2rem;
+  line-height: 1.2;
+}
+.detail-brewery {
+  font-family: 'DM Mono', monospace;
+  font-size: .65rem;
+  color: #a89878;
+  letter-spacing: .04em;
+  margin-bottom: .5rem;
+}
+.detail-tags { display: flex; gap: .35rem; flex-wrap: wrap; }
+
+.detail-section {
+  margin-bottom: 1.2rem;
+}
+.detail-section-title {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: .6rem;
+  padding-bottom: .3rem;
+  border-bottom: 1px solid var(--mist);
+}
+
+/* Flavor radar / specs */
+.sake-specs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .5rem;
+}
+.sake-spec-item {
+  background: var(--parchment);
+  border: 1px solid var(--mist);
+  border-radius: 5px;
+  padding: .5rem .7rem;
+}
+.sake-spec-key {
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #aaa;
+  margin-bottom: .15rem;
+}
+.sake-spec-val {
+  font-family: 'Shippori Mincho', serif;
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Flavor profile bars */
+.flavor-bars { display: flex; flex-direction: column; gap: .55rem; }
+.flavor-row {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+.flavor-label {
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .06em;
+  color: #7a6a55;
+  width: 62px;
+  flex-shrink: 0;
+  text-transform: capitalize;
+}
+.flavor-track {
+  flex: 1;
+  height: 6px;
+  background: var(--mist);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.flavor-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--celadon), var(--gold));
+  transition: width .8s cubic-bezier(.22,1,.36,1);
+}
+.flavor-val {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  color: #aaa;
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Tasting notes */
+.tasting-notes {
+  font-family: 'Noto Serif JP', serif;
+  font-size: .82rem;
+  color: #5a4a35;
+  line-height: 1.7;
+  font-style: italic;
+}
+
+/* Locations in detail */
+.detail-locations { display: flex; flex-direction: column; gap: .5rem; }
+.detail-loc-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  background: var(--parchment);
+  border: 1px solid var(--mist);
+  border-radius: 5px;
+  padding: .6rem .85rem;
+  cursor: pointer;
+  transition: border-color .2s;
+}
+.detail-loc-row:hover { border-color: var(--vermillion); }
+.detail-loc-type {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.detail-loc-info { flex: 1; min-width: 0; }
+.detail-loc-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: .85rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.detail-loc-addr {
+  font-family: 'DM Mono', monospace;
+  font-size: .58rem;
+  color: #aaa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.detail-loc-price {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--vermillion);
+  flex-shrink: 0;
+}
+
+/* Close button */
+.detail-close {
+  position: absolute;
+  top: .7rem;
+  right: .9rem;
+  width: 30px; height: 30px;
+  background: var(--parchment);
+  border: 1px solid var(--mist);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  color: #aaa;
+  transition: all .2s;
+}
+.detail-close:hover { background: var(--vermillion); color: #fff; border-color: var(--vermillion); }
+
+/* ─── SAKE GUIDE TAB ─── */
+#guidePanel {
+  background: var(--parchment);
+}
+.guide-hero {
+  background: var(--ink);
+  padding: 1.5rem 1.2rem 1.2rem;
+  text-align: center;
+  border-bottom: 2px solid var(--vermillion);
+}
+.guide-hero-kanji {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 3rem;
+  color: var(--vermillion);
+  line-height: 1;
+  margin-bottom: .3rem;
+}
+.guide-hero-title {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 1rem;
+  color: var(--rice);
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.guide-hero-sub {
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  color: var(--mist);
+  letter-spacing: .1em;
+  margin-top: .25rem;
+}
+.guide-grid {
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+.guide-type-card {
+  background: var(--rice);
+  border: 1px solid var(--mist);
+  border-radius: 8px;
+  padding: .9rem .85rem;
+  cursor: pointer;
+  transition: all .2s;
+  position: relative;
+  overflow: hidden;
+}
+.guide-type-card:hover { border-color: var(--gold); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,.1); }
+.guide-type-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: var(--celadon);
+}
+.guide-type-card.premium::before { background: var(--vermillion); }
+.guide-type-kanji {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 1.5rem;
+  color: var(--gold);
+  line-height: 1;
+  margin-bottom: .3rem;
+}
+.guide-type-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: .88rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: .2rem;
+}
+.guide-type-eng {
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #aaa;
+  margin-bottom: .5rem;
+}
+.guide-type-desc {
+  font-size: .72rem;
+  color: #5a4a35;
+  font-family: 'Noto Serif JP', serif;
+  line-height: 1.55;
+}
+.guide-polish-meter {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .55rem;
+}
+.guide-polish-label {
+  font-family: 'DM Mono', monospace;
+  font-size: .52rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: #aaa;
+  flex-shrink: 0;
+}
+.guide-polish-dots {
+  display: flex;
+  gap: .2rem;
+}
+.guide-polish-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--mist);
+}
+.guide-polish-dot.filled { background: var(--vermillion); }
+
+.guide-section-title {
+  padding: .75rem 1rem .4rem;
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border-top: 1px solid var(--mist);
+}
+.guide-food-list {
+  padding: .4rem 1rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.guide-food-chip {
+  background: var(--rice);
+  border: 1px solid var(--mist);
+  padding: .3rem .65rem;
+  border-radius: 3px;
+  font-family: 'DM Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .05em;
+  color: #5a4a35;
+}
+
+/* ─── WEB SEARCH RESULTS ─── */
+.web-result-card { position: relative; }
+
+.web-badge {
+  position: absolute;
+  top: .55rem;
+  right: .55rem;
+  background: var(--celadon);
+  color: #fff;
+  font-family: 'DM Mono', monospace;
+  font-size: .48rem;
+  letter-spacing: .12em;
+  padding: .12rem .4rem;
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+.web-divider {
+  border-top-color: rgba(122,158,142,.35) !important;
+  color: var(--celadon) !important;
+}
+.web-divider::after { background: rgba(122,158,142,.25) !important; }
+.web-divider svg { stroke: var(--celadon); }
+
+.web-search-spinner {
+  width: 28px; height: 28px;
+  border: 2px solid var(--mist);
+  border-top-color: var(--celadon);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+  margin: 0 auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+/* ─── FLOATING ENRICHMENT STATUS BAR ─── */
+#enrichBar {
+  position: fixed;
+  bottom: calc(var(--bottom-h) + 48px);  /* above bottom-bar (72px) + tab bar (~38px) */
+  left: .75rem;
+  right: .75rem;
+  z-index: 450;  /* above bottom-bar (100) and toast area but below overlay (500) */
+  animation: slideUp .25s cubic-bezier(.22,1,.36,1);
+}
+@keyframes slideUp { from { transform:translateY(20px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+#enrichBarInner {
+  background: var(--ink);
+  border: 1px solid rgba(184,146,42,.4);
+  border-radius: 6px;
+  padding: .6rem .85rem .5rem;
+  box-shadow: 0 4px 24px rgba(0,0,0,.45);
+}
+#enrichBarTop {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .45rem;
+}
+#enrichBarIcon { font-size: .9rem; animation: spin .9s linear infinite; display:inline-block; }
+#enrichBarLbl {
+  flex: 1;
+  font-family: 'DM Mono', monospace;
+  font-size: .62rem;
+  letter-spacing: .05em;
+  color: var(--mist);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#enrichBarPct {
+  font-family: 'DM Mono', monospace;
+  font-size: .62rem;
+  color: var(--gold);
+  letter-spacing: .06em;
+  flex-shrink: 0;
+}
+#enrichBarDetailsBtn {
+  background: none;
+  border: 1px solid rgba(184,146,42,.35);
+  color: var(--gold);
+  font-family: 'DM Mono', monospace;
+  font-size: .55rem;
+  letter-spacing: .08em;
+  padding: .18rem .5rem;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#enrichBarDetailsBtn:hover { background: rgba(184,146,42,.15); }
+#enrichBarTrack {
+  height: 3px;
+  background: rgba(255,255,255,.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+#enrichBarFill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--vermillion), var(--gold));
+  border-radius: 2px;
+  transition: width .4s ease;
+}
+#enrichBar.done #enrichBarIcon { animation: none; }
+#enrichBar.done #enrichBarFill { background: #3a8a4a; }
+
+/* ─── NOTIFY ME BUTTON ─── */
+.notify-btn {
+  background: rgba(122,158,142,.15);
+  border: 1px solid rgba(122,158,142,.3);
+  color: var(--celadon);
+  padding: .22rem .6rem;
+  border-radius: 2px;
+  font-size: .56rem;
+  font-family: 'DM Mono', monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all .2s;
+}
+.notify-btn:hover, .notify-btn.active {
+  background: var(--celadon);
+  color: #fff;
+  border-color: var(--celadon);
+}
+
+/* ─── FAVORITES TAB BADGE ─── */
+.fav-count-badge {
+  background: var(--vermillion);
+  color: #fff;
+  font-size: .52rem;
+  padding: .08rem .3rem;
+  border-radius: 10px;
+  margin-left: .2rem;
+  display: none;
+}
+.fav-count-badge.visible { display: inline-block; }
+
+/* Toast notification */
+.sf-toast-wrap {
+  position: fixed;
+  bottom: calc(var(--bottom-h) + 1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+}
+.sf-toast {
+  background: var(--ink);
+  color: var(--rice);
+  font-family: 'DM Mono', monospace;
+  font-size: .68rem;
+  letter-spacing: .06em;
+  padding: .5rem 1.2rem;
+  border-radius: 20px;
+  border: 1px solid var(--vermillion);
+  box-shadow: 0 4px 20px rgba(0,0,0,.3);
+  animation: toastPop .25s ease, toastFade .3s ease 2.4s forwards;
+  white-space: nowrap;
+}
+@keyframes toastPop { from { opacity:0; transform: scale(.85) translateY(8px); } to { opacity:1; transform: scale(1) translateY(0); } }
+@keyframes toastFade { to { opacity:0; transform: translateY(-6px); } }
+
+/* ════════════════════════════════
+   DESKTOP MODE
+   ════════════════════════════════ */
+body.desktop-mode {
+  overflow: auto;
+}
+body.desktop-mode .top-nav { position:fixed; }
+body.desktop-mode .search-wrap { position:fixed; }
+body.desktop-mode .view-tabs  { display:none; }
+
+body.desktop-mode .desktop-quadrant {
+  display: grid !important;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: 1fr auto;
+  position: fixed;
+  top: calc(var(--nav-h) + var(--search-h));
+  left: 0; right: 0;
+  bottom: 0;
+}
+
+body.desktop-mode .panel {
+  position: static;
+  display: block !important;
+  overflow-y: auto;
+  height: 100%;
+  bottom: auto; top: auto; left: auto; right: auto;
+}
+
+body.desktop-mode #mapPanel {
+  height: 100%;
+  overflow: hidden;
+}
+
+body.desktop-mode #leaflet-map {
+  height: 100%;
+}
+
+body.desktop-mode .bottom-bar {
+  position: static;
+  grid-column: 1 / -1;
+}
+
+body.desktop-mode .view-toggle svg.mobile-icon { display:none; }
+body.desktop-mode .view-toggle .toggle-label::before { content:'Mobile View'; }
+.view-toggle .toggle-label::before { content:'Desktop View'; }
+
+/* Desktop: show both nav links */
+.desktop-nav-links { display:none; }
+body.desktop-mode .desktop-nav-links { display:flex; gap:1.5rem; align-items:center; }
+.desktop-nav-links a {
+  color:var(--mist); text-decoration:none;
+  font-size:.72rem; font-family:'DM Mono',monospace;
+  letter-spacing:.1em; text-transform:uppercase; transition:color .2s;
+}
+.desktop-nav-links a:hover { color:var(--gold); }
+.desktop-nav-links .btn-signin {
+  background:var(--vermillion); color:#fff !important;
+  padding:.3rem .9rem; border-radius:2px;
+}
+
+/* Desktop: results panel gets border */
+body.desktop-mode #listPanel {
+  border-right: 1px solid var(--mist);
+}
+
+/* Desktop: map controls relative to container */
+body.desktop-mode .map-inner { height:100%; }
+
+/* ─── DATA MANAGER NAV BUTTON ─── */
+.dm-nav-btn {
+  display:none;  /* hidden on mobile — use the tab bar instead */
+  align-items:center; gap:.35rem;
+  background:rgba(184,146,42,.15); border:1px solid rgba(184,146,42,.3);
+  color:var(--gold); padding:.32rem .75rem; border-radius:3px;
+  font-family:"DM Mono",monospace; font-size:.62rem;
+  letter-spacing:.08em; text-transform:uppercase;
+  cursor:pointer; transition:all .2s; white-space:nowrap;
+}
+body.desktop-mode .dm-nav-btn { display:flex; }
+.dm-nav-btn:hover { background:rgba(184,146,42,.3); }
+.dm-nav-btn svg { stroke:currentColor; fill:none; stroke-width:2; }
+
+/* ─── DATA MANAGER OVERLAY ─── */
+#dmOverlay {
+  position:fixed; inset:0; z-index:500;
+  background:var(--ink);
+  display:none; flex-direction:column;
+  overflow:hidden;
+}
+#dmOverlay.open { display:flex; }
+
+.dm-topbar {
+  height:56px; flex-shrink:0;
+  background:var(--ink2);
+  border-bottom:2px solid var(--vermillion);
+  display:flex; align-items:center; gap:1rem; padding:0 1.2rem;
+}
+.dm-topbar .logo-kanji { font-size:1.25rem; }
+.dm-topbar .logo-text  { font-size:.9rem; }
+.dm-topbar-title {
+  font-family:"DM Mono",monospace; font-size:.65rem;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--gold); flex:1;
+}
+.dm-close-btn {
+  display:flex; align-items:center; gap:.35rem;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
+  color:var(--mist); padding:.32rem .85rem; border-radius:20px;
+  font-family:"DM Mono",monospace; font-size:.62rem;
+  letter-spacing:.08em; text-transform:uppercase;
+  cursor:pointer; transition:all .2s;
+}
+.dm-close-btn:hover { border-color:var(--vermillion); color:#e87060; }
+
+.dm-body { flex:1; overflow-y:auto; padding:1.5rem 1.2rem 3rem; }
+.dm-body::-webkit-scrollbar { width:3px; }
+.dm-body::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); }
+.dm-grid { max-width:1060px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; }
+@media (max-width:680px) { .dm-grid { grid-template-columns:1fr; } }
+
+.dm-card { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:6px; overflow:hidden; }
+.dm-card-full { grid-column:1/-1; }
+.dm-card-head { padding:.8rem 1.2rem; background:rgba(255,255,255,.03); border-bottom:1px solid rgba(255,255,255,.08); display:flex; align-items:center; gap:.7rem; }
+.dm-card-icon { width:28px; height:28px; background:rgba(192,57,43,.18); border:1px solid rgba(192,57,43,.3); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:.9rem; flex-shrink:0; }
+.dm-card-head h3 { font-family:"Shippori Mincho",serif; font-size:.95rem; font-weight:700; color:var(--rice); flex:1; }
+.dm-badge { font-family:"DM Mono",monospace; font-size:.58rem; letter-spacing:.1em; text-transform:uppercase; padding:.18rem .55rem; border-radius:10px; }
+.dm-badge-gold  { background:rgba(184,146,42,.18); color:#d4ad50; border:1px solid rgba(184,146,42,.25); }
+.dm-badge-green { background:rgba(58,138,74,.18);  color:#6aba7a; border:1px solid rgba(58,138,74,.25); }
+.dm-card-body { padding:1.2rem; }
+
+.dm-stat-row { display:flex; gap:.6rem; flex-wrap:wrap; margin-bottom:1rem; }
+.dm-stat-chip { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:4px; padding:.4rem .8rem; }
+.dm-stat-val { font-family:"Shippori Mincho",serif; font-size:1.1rem; font-weight:800; color:var(--rice); }
+.dm-stat-lbl { font-family:"DM Mono",monospace; font-size:.58rem; color:var(--mist); letter-spacing:.08em; text-transform:uppercase; }
+
+.dm-drop-zone { border:2px dashed rgba(184,146,42,.4); border-radius:5px; padding:1.8rem 1.2rem; text-align:center; cursor:pointer; position:relative; background:rgba(184,146,42,.03); transition:all .25s; }
+.dm-drop-zone:hover,.dm-drop-zone.drag-over { border-color:var(--gold); background:rgba(184,146,42,.08); }
+.dm-drop-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.dm-drop-icon { font-size:2rem; display:block; margin-bottom:.5rem; }
+.dm-drop-title { font-family:"Shippori Mincho",serif; font-size:.9rem; color:var(--rice); margin-bottom:.2rem; }
+.dm-drop-sub { font-family:"DM Mono",monospace; font-size:.6rem; color:var(--mist); letter-spacing:.06em; }
+.dm-drop-chip { display:inline-block; margin-top:.6rem; background:rgba(184,146,42,.15); border:1px solid rgba(184,146,42,.25); color:#d4ad50; padding:.18rem .65rem; border-radius:10px; font-family:"DM Mono",monospace; font-size:.58rem; letter-spacing:.08em; }
+
+.dm-file-tag { display:flex; align-items:center; gap:.5rem; margin-top:.8rem; background:rgba(184,146,42,.1); border:1px solid rgba(184,146,42,.2); border-radius:4px; padding:.4rem .8rem; }
+.dm-file-tag svg { width:13px; height:13px; stroke:#d4ad50; fill:none; stroke-width:2; flex-shrink:0; }
+.dm-file-name { font-family:"DM Mono",monospace; font-size:.65rem; color:#d4ad50; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dm-file-close { background:none; border:none; color:var(--mist); cursor:pointer; font-size:.82rem; }
+
+.dm-progress { margin-top:.8rem; display:none; }
+.dm-progress.visible { display:block; }
+.dm-progress-lbl { font-family:"DM Mono",monospace; font-size:.6rem; color:var(--mist); letter-spacing:.08em; margin-bottom:.3rem; display:flex; justify-content:space-between; }
+.dm-progress-bg { height:4px; background:rgba(255,255,255,.08); border-radius:2px; overflow:hidden; }
+.dm-progress-fill { height:100%; background:var(--vermillion); border-radius:2px; width:0%; transition:width .3s; }
+
+.dm-preview-wrap { margin-top:1rem; border:1px solid rgba(255,255,255,.08); border-radius:5px; overflow:hidden; display:none; }
+.dm-preview-wrap.visible { display:block; }
+.dm-preview-head { padding:.45rem 1rem; background:rgba(255,255,255,.04); border-bottom:1px solid rgba(255,255,255,.08); display:flex; align-items:center; justify-content:space-between; }
+.dm-preview-lbl { font-family:"DM Mono",monospace; font-size:.6rem; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
+.dm-preview-count { font-family:"DM Mono",monospace; font-size:.58rem; color:var(--mist); }
+.dm-ptable { width:100%; border-collapse:collapse; font-size:.75rem; max-height:200px; display:block; overflow-y:auto; }
+.dm-ptable::-webkit-scrollbar { width:3px; }
+.dm-ptable::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); }
+.dm-ptable thead { position:sticky; top:0; background:var(--ink2); z-index:2; }
+.dm-ptable th { padding:.42rem .8rem; text-align:left; font-family:"DM Mono",monospace; font-size:.57rem; letter-spacing:.12em; text-transform:uppercase; color:var(--mist); border-bottom:1px solid rgba(255,255,255,.08); white-space:nowrap; }
+.dm-ptable td { padding:.42rem .8rem; border-bottom:1px solid rgba(255,255,255,.04); color:var(--rice); vertical-align:middle; }
+.dm-ptable tr:last-child td { border-bottom:none; }
+.dm-ptable tr:hover td { background:rgba(255,255,255,.03); }
+.dm-sku-cell { font-family:"DM Mono",monospace; font-size:.63rem; color:#d4ad50; letter-spacing:.05em; }
+
+.dm-pill { display:inline-flex; align-items:center; gap:.28rem; font-family:"DM Mono",monospace; font-size:.56rem; padding:.12rem .42rem; border-radius:10px; letter-spacing:.05em; }
+.dm-pill.searching { background:rgba(184,146,42,.15); color:#d4ad50; }
+.dm-pill.found     { background:rgba(58,138,74,.15);  color:#6aba7a; }
+.dm-pill.notfound  { background:rgba(192,57,43,.15);  color:#e87060; }
+.dm-pill-dot { width:5px; height:5px; border-radius:50%; background:currentColor; animation:blink 1.4s infinite; }
+.dm-pill.found .dm-pill-dot,.dm-pill.notfound .dm-pill-dot { animation:none; }
+
+.dm-btn-row { display:flex; gap:.6rem; margin-top:1rem; flex-wrap:wrap; }
+.dm-btn { display:inline-flex; align-items:center; gap:.45rem; padding:.5rem 1rem; border-radius:4px; font-family:"DM Mono",monospace; font-size:.67rem; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; border:none; transition:all .2s; white-space:nowrap; }
+.dm-btn svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2; }
+.dm-btn-primary { background:var(--vermillion); color:#fff; }
+.dm-btn-primary:hover { background:#8a2820; }
+.dm-btn-primary:disabled { background:rgba(192,57,43,.25); color:rgba(255,255,255,.35); cursor:not-allowed; }
+.dm-btn-gold  { background:rgba(184,146,42,.2); color:#d4ad50; border:1px solid rgba(184,146,42,.3); }
+.dm-btn-gold:hover { background:rgba(184,146,42,.35); }
+.dm-btn-ghost { background:rgba(255,255,255,.04); color:var(--mist); border:1px solid rgba(255,255,255,.08); }
+.dm-btn-ghost:hover { border-color:var(--mist); color:var(--rice); }
+.dm-btn-green { background:rgba(58,138,74,.2); color:#6aba7a; border:1px solid rgba(58,138,74,.3); }
+.dm-btn-green:hover { background:rgba(58,138,74,.35); }
+.dm-btn-danger { background:rgba(192,57,43,.12); color:#e87060; border:1px solid rgba(192,57,43,.25); }
+.dm-btn-danger:hover { background:rgba(192,57,43,.28); }
+
+.dm-db-controls { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.8rem; }
+.dm-db-search { flex:1; min-width:160px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); color:var(--rice); padding:.45rem .8rem; font-family:"DM Mono",monospace; font-size:.7rem; border-radius:4px; outline:none; transition:border-color .2s; }
+.dm-db-search:focus { border-color:var(--gold); }
+.dm-db-search::placeholder { color:rgba(255,255,255,.22); }
+.dm-db-wrap { border:1px solid rgba(255,255,255,.08); border-radius:5px; overflow:hidden; max-height:300px; overflow-y:auto; }
+.dm-db-wrap::-webkit-scrollbar { width:3px; }
+.dm-db-wrap::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); }
+.dm-db-table { width:100%; border-collapse:collapse; font-size:.75rem; }
+.dm-db-table thead { position:sticky; top:0; background:var(--ink2); z-index:2; }
+.dm-db-table th { padding:.48rem 1rem; text-align:left; font-family:"DM Mono",monospace; font-size:.57rem; letter-spacing:.12em; text-transform:uppercase; color:var(--mist); border-bottom:1px solid rgba(255,255,255,.08); cursor:pointer; user-select:none; }
+.dm-db-table th:hover { color:var(--rice); }
+.dm-db-table th.sort-asc::after { content:" ↑"; color:var(--gold); }
+.dm-db-table th.sort-desc::after { content:" ↓"; color:var(--gold); }
+.dm-db-table td { padding:.46rem 1rem; border-bottom:1px solid rgba(255,255,255,.04); color:var(--rice); vertical-align:middle; }
+.dm-db-table tr:last-child td { border-bottom:none; }
+.dm-db-table tr:hover td { background:rgba(255,255,255,.03); }
+.dm-row-del { background:none; border:none; color:rgba(192,57,43,.35); cursor:pointer; font-size:.88rem; padding:0 .2rem; transition:color .15s; }
+.dm-row-del:hover { color:var(--vermillion); }
+.dm-empty-state { padding:2.2rem; text-align:center; font-family:"DM Mono",monospace; font-size:.67rem; color:rgba(255,255,255,.22); letter-spacing:.1em; }
+
+.dm-backup-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+@media (max-width:480px) { .dm-backup-grid { grid-template-columns:1fr; } }
+.dm-backup-box { border:1px solid rgba(255,255,255,.08); border-radius:5px; padding:1.1rem; text-align:center; background:rgba(255,255,255,.02); }
+.dm-backup-icon { font-size:1.8rem; display:block; margin-bottom:.45rem; }
+.dm-backup-title { font-family:"Shippori Mincho",serif; font-size:.88rem; color:var(--rice); margin-bottom:.22rem; }
+.dm-backup-desc { font-family:"DM Mono",monospace; font-size:.59rem; color:var(--mist); line-height:1.6; margin-bottom:.8rem; }
+.dm-restore-drop { border:1.5px dashed rgba(122,158,142,.4); border-radius:4px; padding:.85rem; cursor:pointer; transition:all .2s; position:relative; background:rgba(122,158,142,.03); margin-bottom:.6rem; }
+.dm-restore-drop:hover,.dm-restore-drop.drag-over { border-color:#7a9e8e; background:rgba(122,158,142,.08); }
+.dm-restore-drop input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.dm-restore-text { font-family:"DM Mono",monospace; font-size:.59rem; color:#7a9e8e; letter-spacing:.06em; }
+
+.dm-toast-wrap { position:fixed; bottom:1.5rem; right:1.5rem; display:flex; flex-direction:column; gap:.5rem; z-index:600; pointer-events:none; }
+.dm-toast { display:flex; align-items:center; gap:.6rem; background:var(--ink2); border:1px solid rgba(255,255,255,.1); border-radius:5px; padding:.6rem 1rem; box-shadow:0 4px 20px rgba(0,0,0,.4); font-family:"DM Mono",monospace; font-size:.68rem; color:var(--rice); letter-spacing:.05em; min-width:200px; animation:toastIn .25s ease, toastOut .3s ease 2.7s forwards; pointer-events:auto; }
+.dm-toast-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.dm-toast.success .dm-toast-dot { background:#3a8a4a; }
+.dm-toast.error   .dm-toast-dot { background:var(--vermillion); }
+.dm-toast.info    .dm-toast-dot { background:var(--gold); }
+@keyframes toastIn  { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+@keyframes toastOut { from{opacity:1} to{opacity:0;transform:translateX(20px)} }
+
+</style>
+</head>
+<body>
+
+<!-- ─── TOP NAV ─── -->
+<div class="top-nav">
+  <a class="logo" href="#">
+    <span class="logo-kanji">酒</span>
+    <span class="logo-text">SakeFinder<span class="logo-tld">.ca</span></span>
+  </a>
+  <div class="nav-spacer"></div>
+  <nav class="desktop-nav-links">
+    <a href="#">Retailers</a>
+    <a href="#">Restaurants</a>
+    <a href="#">About</a>
+    <a href="#" class="btn-signin">Sign In</a>
+  </nav>
+  <button class="dm-nav-btn" onclick="openDataManager()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+    Data
+  </button>
+  <button class="view-toggle" onclick="toggleView()" id="viewToggleBtn">
+    <!-- Desktop icon (shown in mobile) -->
+    <svg class="mobile-icon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    <!-- Mobile icon (shown in desktop) -->
+    <svg class="desktop-icon" style="display:none" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="18" r="1" fill="currentColor"/></svg>
+    <span class="toggle-label"></span>
+  </button>
+</div>
+
+<!-- ─── SEARCH ─── -->
+<div class="search-wrap">
+  <div class="search-bar">
+    <!-- Province dropdown -->
+    <div class="province-select-wrap">
+      <select id="provinceSelect" onchange="onProvinceChange(this)">
+        <option value="AB" selected>🍁 Alberta</option>
+        <option value="BC">British Columbia</option>
+        <option value="ON">Ontario</option>
+        <option value="QC">Québec</option>
+        <option value="MB">Manitoba</option>
+        <option value="SK">Saskatchewan</option>
+        <option value="NS">Nova Scotia</option>
+        <option value="NB">New Brunswick</option>
+        <option value="NL">Newfoundland</option>
+        <option value="PE">PEI</option>
+        <option value="NT">NWT</option>
+        <option value="YT">Yukon</option>
+        <option value="NU">Nunavut</option>
+      </select>
+      <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="search-divider"></div>
+    <input type="text" id="searchInput" placeholder="Search sake by name, type…" value="Dassai 23" onkeydown="if(event.key==='Enter')doSearch()" oninput="if(this.value==='')doSearch()">
+    <button onclick="doSearch()">Find</button>
+  </div>
+  <div class="filter-chips">
+    <span class="chip active" onclick="toggleChip(this)">All Types</span>
+    <span class="chip" onclick="toggleChip(this)">Junmai</span>
+    <span class="chip" onclick="toggleChip(this)">Ginjo</span>
+    <span class="chip" onclick="toggleChip(this)">Daiginjo</span>
+    <span class="chip" onclick="toggleChip(this)">Nigori</span>
+    <span class="chip" onclick="toggleChip(this)">Honjozo</span>
+    <span class="chip" onclick="toggleChip(this)">Sparkling</span>
+  </div>
+</div>
+
+<!-- ─── ENRICHMENT FLOATING STATUS BAR ─── -->
+<div id="enrichBar" style="display:none;">
+  <div id="enrichBarInner">
+    <div id="enrichBarTop">
+      <span id="enrichBarIcon">⚙️</span>
+      <span id="enrichBarLbl">Enriching batch…</span>
+      <span id="enrichBarPct">0%</span>
+      <button onclick="openDataManager()" id="enrichBarDetailsBtn">Details →</button>
+    </div>
+    <div id="enrichBarTrack"><div id="enrichBarFill"></div></div>
+  </div>
+</div>
+
+<!-- ─── MOBILE TABS ─── -->
+<div class="view-tabs">
+  <button class="tab-btn active" onclick="switchTab('list', this)" id="tab-list">
+    <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/><circle cx="3" cy="18" r="1" fill="currentColor"/></svg>
+    List
+    <span style="background:var(--vermillion);color:#fff;font-size:.55rem;padding:.1rem .35rem;border-radius:10px;margin-left:.2rem;" id="countBadge">7</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('map', this)" id="tab-map">
+    <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+    Map
+  </button>
+  <button class="tab-btn" onclick="switchTab('favs', this)" id="tab-favs">
+    <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+    Saved
+    <span class="fav-count-badge" id="favCountBadge">0</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('guide', this)" id="tab-guide">
+    <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    Guide
+  </button>
+  <button class="tab-btn" onclick="openDataManager()" id="tab-data">
+    <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+    Data
+  </button>
+</div>
+
+<!-- ─── DESKTOP QUADRANT WRAPPER ─── -->
+<div class="desktop-quadrant" style="display:contents">
+
+  <!-- LIST PANEL -->
+  <div class="panel active" id="listPanel">
+    <!-- Region banner -->
+    <div style="background:rgba(184,146,42,.1);border-bottom:1px solid rgba(184,146,42,.25);padding:.45rem 1rem;display:flex;align-items:center;gap:.5rem;">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+      <span id="regionBanner" style="font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);">Alberta, AB — Results Restricted to This Province</span>
+    </div>
+    <!-- Price comparison strip -->
+    <div class="price-strip" id="priceStrip">
+      <span class="price-strip-label">Price Range</span>
+      <span class="price-range-min" id="priceMin">$44</span>
+      <div class="price-range-bar"><div class="price-range-fill" id="priceRangeFill" style="width:100%;"></div></div>
+      <span class="price-range-max" id="priceMax">$79</span>
+    </div>
+    <!-- Sort bar -->
+    <div class="sort-bar">
+      <span class="sort-label">Sort:</span>
+      <button class="sort-btn active" onclick="setSortBy('distance',this)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg>
+        Distance
+      </button>
+      <button class="sort-btn" onclick="setSortBy('price_asc',this)">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+        Price ↑
+      </button>
+      <button class="sort-btn" onclick="setSortBy('price_desc',this)">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        Price ↓
+      </button>
+      <button class="sort-btn" onclick="setSortBy('name',this)">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/></svg>
+        Name
+      </button>
+      <div class="sort-spacer"></div>
+      <span class="results-count" id="resultsCount">6 results</span>
+    </div>
+    <div class="section-label" id="sectionLabel">In Stock — Sorted by Distance</div>
+    <div id="resultsContainer"></div>
+    </div><!-- /listPanel -->
+
+  <!-- MAP PANEL -->
+  <div class="panel" id="mapPanel">
+    <div id="leaflet-map" style="width:100%;height:100%;"></div>
+  </div><!-- /mapPanel -->
+
+  <!-- SAVED / FAVS PANEL -->
+  <div class="panel" id="favsPanel">
+    <div style="background:rgba(192,57,43,.06);border-bottom:1px solid rgba(192,57,43,.15);padding:.7rem 1rem;display:flex;align-items:center;gap:.5rem;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="var(--vermillion)" stroke="var(--vermillion)" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      <span style="font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--vermillion);">Saved Bottles</span>
+    </div>
+    <div id="favsListContent">
+      <div style="padding:3rem 1.5rem;text-align:center;">
+        <div style="font-size:2.5rem;margin-bottom:.8rem;">🍶</div>
+        <div style="font-family:'Shippori Mincho',serif;font-size:.95rem;color:var(--ink);margin-bottom:.4rem;">No saved bottles yet</div>
+        <div style="font-family:'DM Mono',monospace;font-size:.6rem;color:#aaa;letter-spacing:.05em;">Tap the ♡ on any result card to save a bottle here</div>
+      </div>
+    </div>
+  </div><!-- /favsPanel -->
+
+  <!-- GUIDE PANEL -->
+  <div class="panel" id="guidePanel">
+    <div class="guide-hero">
+      <div class="guide-hero-kanji">酒</div>
+      <div class="guide-hero-title">The Sake Guide</div>
+      <div class="guide-hero-sub">Understanding Japanese Rice Wine</div>
+    </div>
+    <div class="guide-grid">
+      <!-- Junmai Daiginjo -->
+      <div class="guide-type-card premium">
+        <div class="guide-type-kanji">大</div>
+        <div class="guide-type-name">Junmai Daiginjo</div>
+        <div class="guide-type-eng">Pure · Ultra-Premium</div>
+        <div class="guide-type-desc">The apex of sake craft. Rice polished to at least 50%, no added alcohol, and exceptional fruity, floral aromatics. Serve chilled.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Daiginjo -->
+      <div class="guide-type-card premium">
+        <div class="guide-type-kanji">吟</div>
+        <div class="guide-type-name">Daiginjo</div>
+        <div class="guide-type-eng">Ultra-Premium</div>
+        <div class="guide-type-desc">Like Junmai Daiginjo but allows a small addition of distilled alcohol to enhance aroma. Complex and delicate in character.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Junmai Ginjo -->
+      <div class="guide-type-card">
+        <div class="guide-type-kanji">純</div>
+        <div class="guide-type-name">Junmai Ginjo</div>
+        <div class="guide-type-eng">Pure · Premium</div>
+        <div class="guide-type-desc">Rice polished to 60%. No added alcohol. Slightly more body than Daiginjo — fruity and smooth, great for beginners.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Ginjo -->
+      <div class="guide-type-card">
+        <div class="guide-type-kanji">銀</div>
+        <div class="guide-type-name">Ginjo</div>
+        <div class="guide-type-eng">Premium</div>
+        <div class="guide-type-desc">Rice polished to 60%, with small alcohol addition. Lighter, fruitier, and more affordable than Daiginjo. Very versatile.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Junmai -->
+      <div class="guide-type-card">
+        <div class="guide-type-kanji">米</div>
+        <div class="guide-type-name">Junmai</div>
+        <div class="guide-type-eng">Pure Rice · Standard</div>
+        <div class="guide-type-desc">100% rice, water, koji, yeast — nothing else. Fuller body, more umami. Excellent warm or at room temperature.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot"></div>
+            <div class="guide-polish-dot"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Nigori -->
+      <div class="guide-type-card">
+        <div class="guide-type-kanji">濁</div>
+        <div class="guide-type-name">Nigori</div>
+        <div class="guide-type-eng">Cloudy · Unfiltered</div>
+        <div class="guide-type-desc">Roughly filtered, leaving rice solids for a creamy, slightly sweet texture. Often the most approachable for newcomers.</div>
+        <div class="guide-polish-meter">
+          <span class="guide-polish-label">Polish</span>
+          <div class="guide-polish-dots">
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot filled"></div>
+            <div class="guide-polish-dot"></div>
+            <div class="guide-polish-dot"></div>
+            <div class="guide-polish-dot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Food pairings -->
+    <div class="guide-section-title">Food Pairings</div>
+    <div class="guide-food-list">
+      <span class="guide-food-chip">🍣 Sushi & Sashimi</span>
+      <span class="guide-food-chip">🦐 Tempura</span>
+      <span class="guide-food-chip">🧀 Aged Cheese</span>
+      <span class="guide-food-chip">🐟 Grilled Fish</span>
+      <span class="guide-food-chip">🍄 Mushroom Dishes</span>
+      <span class="guide-food-chip">🥟 Gyoza & Dumplings</span>
+      <span class="guide-food-chip">🦞 Lobster & Shellfish</span>
+      <span class="guide-food-chip">🥗 Light Salads</span>
+      <span class="guide-food-chip">🍜 Ramen & Noodles</span>
+    </div>
+
+    <!-- Serving temperatures -->
+    <div class="guide-section-title">Serving Temperatures</div>
+    <div style="padding:.5rem 1rem 1.5rem;display:flex;flex-direction:column;gap:.5rem;">
+      <div style="display:flex;align-items:center;gap:.75rem;background:rgba(100,160,220,.08);border:1px solid rgba(100,160,220,.2);border-radius:5px;padding:.6rem .85rem;">
+        <span style="font-size:1rem;flex-shrink:0;">🧊</span>
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.08em;color:#5a8ac0;text-transform:uppercase;">5–10°C · Chilled</div>
+          <div style="font-family:'Noto Serif JP',serif;font-size:.72rem;color:#5a4a35;margin-top:.1rem;">Best for Daiginjo & Ginjo — preserves delicate aromas</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:.75rem;background:rgba(184,146,42,.08);border:1px solid rgba(184,146,42,.2);border-radius:5px;padding:.6rem .85rem;">
+        <span style="font-size:1rem;flex-shrink:0;">🌡️</span>
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.08em;color:var(--gold);text-transform:uppercase;">15–18°C · Room Temp</div>
+          <div style="font-family:'Noto Serif JP',serif;font-size:.72rem;color:#5a4a35;margin-top:.1rem;">Ideal for Junmai — brings out umami and rice character</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:.75rem;background:rgba(192,57,43,.06);border:1px solid rgba(192,57,43,.15);border-radius:5px;padding:.6rem .85rem;">
+        <span style="font-size:1rem;flex-shrink:0;">♨️</span>
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.08em;color:var(--vermillion);text-transform:uppercase;">45–55°C · Warm (Atsukan)</div>
+          <div style="font-family:'Noto Serif JP',serif;font-size:.72rem;color:#5a4a35;margin-top:.1rem;">Good for Junmai & Honjozo in winter — rich and warming</div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /guidePanel -->
+
+  <!-- DETAILS / BOTTOM BAR -->
+  <div class="bottom-bar" id="bottomBar">
+    <div class="store-icon-sm" id="storeIconSm">🏪</div>
+    <div class="store-info">
+      <div class="store-name" id="storeName">Willow Park Wines &amp; Spirits</div>
+      <div class="store-addr" id="storeAddr">10801 Bonaventure Dr SE, Calgary, AB T2J 6Z3</div>
+      <a class="store-web-link" id="storeWeb" href="https://willowpark.net" target="_blank" onclick="event.stopPropagation()" style="font-size:.6rem;font-family:'DM Mono',monospace;color:var(--gold);text-decoration:none;letter-spacing:.03em;opacity:.85;display:flex;align-items:center;gap:.25rem;margin-top:.1rem;">
+        <svg width="9" height="9" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="storeWebLabel">willowpark.net</span>
+      </a>
+    </div>
+    <div class="bar-actions">
+      <div class="bar-icon-btn" title="Directions" onclick="openDirections()">↗</div>
+      <div class="bar-icon-btn" title="Export Backup" onclick="dmBackup()" style="font-size:.75rem;">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </div>
+    </div>
+    <div class="store-status">
+      <div class="status-row">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-text" id="statusText">Open</div>
+      </div>
+      <div class="store-hours" id="storeHours">10am–9pm</div>
+    </div>
+  </div>
+
+</div><!-- /desktop-quadrant -->
+
+<!-- ═══════════════════════════════
+     SAKE DETAIL MODAL
+     ═══════════════════════════════ -->
+<div id="detailModal" onclick="closeDetailModal(event)">
+  <div class="detail-sheet" id="detailSheet">
+    <div class="detail-handle"></div>
+    <button class="detail-close" onclick="closeDetailModal(null,true)">✕</button>
+
+    <div class="detail-header">
+      <div class="detail-thumb" id="detailThumb"></div>
+      <div class="detail-title-block">
+        <div class="detail-sake-name" id="detailSakeName"></div>
+        <div class="detail-brewery" id="detailBrewery"></div>
+        <div class="detail-tags" id="detailTags"></div>
+      </div>
+    </div>
+
+    <!-- Specs -->
+    <div class="detail-section">
+      <div class="detail-section-title">Sake Specs</div>
+      <div class="sake-specs" id="detailSpecs"></div>
+    </div>
+
+    <!-- Flavor Profile -->
+    <div class="detail-section">
+      <div class="detail-section-title">Flavor Profile</div>
+      <div class="flavor-bars" id="detailFlavors"></div>
+    </div>
+
+    <!-- Tasting Notes -->
+    <div class="detail-section">
+      <div class="detail-section-title">Tasting Notes</div>
+      <div class="tasting-notes" id="detailNotes"></div>
+    </div>
+
+    <!-- Available At -->
+    <div class="detail-section">
+      <div class="detail-section-title">Available At — Alberta</div>
+      <div class="detail-locations" id="detailLocations"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="sf-toast-wrap" id="sfToastWrap"></div>
+
+<script>
+// ──────────────────────────────────────────
+// SAKE DETAIL DATA (flavor profiles, specs, tasting notes)
+// ──────────────────────────────────────────
+const sakeDetailData = {
+  'Dassai 23 Junmai Daiginjo': {
+    type: 'Junmai Daiginjo',
+    brewery: 'Asahi Shuzo · Yamaguchi, Japan',
+    abv: '16%', smv: '+3', acidity: '1.2', polish: '23%',
+    serve: 'Chilled (8–12°C)',
+    thumbBg: '#1a1a3a',
+    thumbSvg: `<svg viewBox="0 0 60 60" width="52" height="52"><circle cx="30" cy="30" r="28" fill="#1a1a3a" stroke="#9090cc" stroke-width="2"/><text x="30" y="34" text-anchor="middle" font-size="18" fill="#c0c0f0" font-family="serif">獺</text><text x="30" y="49" text-anchor="middle" font-size="5" fill="#8888cc" font-family="serif" letter-spacing="0.5">DASSAI</text></svg>`,
+    flavors: [
+      { name: 'Fruity', val: 9 },
+      { name: 'Floral', val: 8 },
+      { name: 'Umami', val: 4 },
+      { name: 'Dry', val: 6 },
+      { name: 'Rich', val: 5 },
+    ],
+    notes: '"Luminously clear with a nose of ripe peach, Japanese pear, and white florals. On the palate, silky smooth with flavours of melon and honeydew that dissolve into a long, clean mineral finish. Exceptionally refined."',
+    locations: [0,1,2,3]
+  },
+  'Dassai 39 Junmai Daiginjo': {
+    type: 'Junmai Daiginjo',
+    brewery: 'Asahi Shuzo · Yamaguchi, Japan',
+    abv: '16%', smv: '+4', acidity: '1.3', polish: '39%',
+    serve: 'Chilled (8–14°C)',
+    thumbBg: '#1a1a3a',
+    thumbSvg: `<svg viewBox="0 0 60 60" width="52" height="52"><circle cx="30" cy="30" r="28" fill="#1a1a3a" stroke="#9090cc" stroke-width="2"/><text x="30" y="34" text-anchor="middle" font-size="18" fill="#c0c0f0" font-family="serif">獺</text><text x="30" y="49" text-anchor="middle" font-size="5" fill="#8888cc" font-family="serif" letter-spacing="0.5">DASSAI 39</text></svg>`,
+    flavors: [
+      { name: 'Fruity', val: 7 },
+      { name: 'Floral', val: 6 },
+      { name: 'Umami', val: 5 },
+      { name: 'Dry', val: 7 },
+      { name: 'Rich', val: 6 },
+    ],
+    notes: '"A beautiful entry-point to the Dassai range. Bright apple and lychee aromas give way to a clean, refreshing palate with gentle umami character and a satisfying dry finish."',
+    locations: [4]
+  },
+  'Kubota Manju Junmai Daiginjo': {
+    type: 'Junmai Daiginjo',
+    brewery: 'Asahi Shuzo · Niigata, Japan',
+    abv: '15%', smv: '+2', acidity: '1.1', polish: '33%',
+    serve: 'Chilled (10–15°C)',
+    thumbBg: '#0a1a2a',
+    thumbSvg: `<svg viewBox="0 0 60 60" width="52" height="52"><circle cx="30" cy="30" r="28" fill="#0a1a2a" stroke="#4a90b8" stroke-width="2"/><text x="30" y="34" text-anchor="middle" font-size="18" fill="#4a90b8" font-family="serif">万</text><text x="30" y="49" text-anchor="middle" font-size="5" fill="#7ab8d8" font-family="serif" letter-spacing="0.5">KUBOTA</text></svg>`,
+    flavors: [
+      { name: 'Fruity', val: 6 },
+      { name: 'Floral', val: 7 },
+      { name: 'Umami', val: 6 },
+      { name: 'Dry', val: 5 },
+      { name: 'Rich', val: 7 },
+    ],
+    notes: '"Niigata\'s signature soft water style. Gentle and understated with notes of sweet rice, vanilla cream and faint citrus. Exceptionally smooth mouthfeel — one of Japan\'s most celebrated bottles."',
+    locations: [5]
+  },
+};
+
+// ──────────────────────────────────────────
+// FAVORITES
+// ──────────────────────────────────────────
+let favorites = JSON.parse(localStorage.getItem('sf_favorites') || '[]');
+
+function toggleFav(idx) {
+  const i = favorites.indexOf(idx);
+  const btn = document.getElementById('fav-' + idx);
+  if (i >= 0) {
+    favorites.splice(i, 1);
+    if (btn) btn.classList.remove('active');
+    sfToast('Removed from saved');
+  } else {
+    favorites.push(idx);
+    if (btn) btn.classList.add('active');
+    sfToast('❤️ Saved!');
+  }
+  localStorage.setItem('sf_favorites', JSON.stringify(favorites));
+  updateFavBadge();
+  renderFavsPanel();
+}
+
+function updateFavBadge() {
+  const badge = document.getElementById('favCountBadge');
+  if (!badge) return;
+  badge.textContent = favorites.length;
+  badge.classList.toggle('visible', favorites.length > 0);
+}
+
+function renderFavsPanel() {
+  const container = document.getElementById('favsListContent');
+  if (!container) return;
+  const dbFavs = favorites.filter(k => String(k).startsWith('db-'));
+  if (dbFavs.length === 0) {
+    container.innerHTML = `<div style="padding:3rem 1.5rem;text-align:center;"><div style="font-size:2.5rem;margin-bottom:.8rem;">🍶</div><div style="font-family:'Shippori Mincho',serif;font-size:.95rem;color:var(--ink);margin-bottom:.4rem;">No saved bottles yet</div><div style="font-family:'DM Mono',monospace;font-size:.6rem;color:#aaa;letter-spacing:.05em;">Tap the ♡ on any result card to save a bottle here</div></div>`;
+    return;
+  }
+  // Match favorites against DB records
+  const records = (dmDb && dmDb.records) ? dmDb.records : [];
+  let html = '';
+  dbFavs.forEach(key => {
+    const id = key.replace(/^db-/, '');
+    const r = records.find(rec => (rec.sku || rec.name + rec.store) === id) || { name: id, store: '', price: '', type: '' };
+    const detail = sakeDetailData[r.name] || {};
+    html += `<div class="result-card">
+      <div style="font-size:1.8rem;flex-shrink:0;">🍶</div>
+      <div style="flex:1;min-width:0;">
+        <div class="card-store-heading">${escHtml(r.store||'Unknown Store')}</div>
+        <div class="card-bottle-sub">${escHtml(r.name||id)}</div>
+        <div class="card-meta" style="margin-top:.4rem;">
+          <span class="tag tag-type">${escHtml(r.type||detail.type||'Sake')}</span>
+          <span class="tag tag-in">In Stock</span>
+        </div>
+      </div>
+      <div class="card-right">
+        <div class="card-price">${escHtml(r.price||'')}</div>
+        <button class="fav-btn active" style="position:static;width:24px;height:24px;" onclick="toggleFavRecord('${key.replace(/'/g,"\\'")}',this)">
+          <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+      </div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+// ──────────────────────────────────────────
+// SORT
+// ──────────────────────────────────────────
+let sortBy = 'distance';
+function setSortBy(mode, btn) {
+  sortBy = mode;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const labels = {
+    distance:   'In Stock — Sorted by Distance',
+    price_asc:  'In Stock — Sorted by Price (Low → High)',
+    price_desc: 'In Stock — Sorted by Price (High → Low)',
+    name:       'In Stock — Sorted by Name',
+  };
+  const sl = document.getElementById('sectionLabel');
+  if (sl) sl.textContent = labels[mode] || 'In Stock';
+  doSearch();
+}
+
+// ──────────────────────────────────────────
+// DETAIL MODAL
+// ──────────────────────────────────────────
+function openDetailModal(bottleName) {
+  const data = sakeDetailData[bottleName];
+  if (!data) return;
+
+  document.getElementById('detailSakeName').textContent = bottleName;
+  document.getElementById('detailBrewery').textContent = data.brewery;
+
+  // Thumb
+  const thumbEl = document.getElementById('detailThumb');
+  thumbEl.style.background = data.thumbBg;
+  thumbEl.innerHTML = data.thumbSvg;
+
+  // Tags
+  document.getElementById('detailTags').innerHTML =
+    `<span class="tag tag-type">${data.type}</span>
+     <span class="tag tag-in">In Stock</span>`;
+
+  // Specs
+  document.getElementById('detailSpecs').innerHTML = `
+    <div class="sake-spec-item"><div class="sake-spec-key">ABV</div><div class="sake-spec-val">${data.abv}</div></div>
+    <div class="sake-spec-item"><div class="sake-spec-key">SMV</div><div class="sake-spec-val">${data.smv}</div></div>
+    <div class="sake-spec-item"><div class="sake-spec-key">Acidity</div><div class="sake-spec-val">${data.acidity}</div></div>
+    <div class="sake-spec-item"><div class="sake-spec-key">Rice Polish</div><div class="sake-spec-val">${data.polish}</div></div>
+    <div class="sake-spec-item" style="grid-column:1/-1"><div class="sake-spec-key">Serve</div><div class="sake-spec-val" style="font-size:.8rem">${data.serve}</div></div>
+  `;
+
+  // Flavors
+  document.getElementById('detailFlavors').innerHTML = data.flavors.map(f =>
+    `<div class="flavor-row">
+       <span class="flavor-label">${f.name}</span>
+       <div class="flavor-track"><div class="flavor-fill" style="width:0%" data-target="${f.val * 10}%"></div></div>
+       <span class="flavor-val">${f.val}/10</span>
+     </div>`
+  ).join('');
+
+  // Tasting notes
+  document.getElementById('detailNotes').textContent = data.notes;
+
+  // Locations
+  const locHtml = data.locations.map(idx => {
+    const s = stores[idx];
+    if (!s) return '';
+    return `<div class="detail-loc-row" onclick="closeDetailModal(null,true);selectCard(document.getElementById('card-${idx}'),${idx})">
+      <div class="detail-loc-type">${s.type === 'resto' ? '🍶' : '🏪'}</div>
+      <div class="detail-loc-info">
+        <div class="detail-loc-name">${s.name}</div>
+        <div class="detail-loc-addr">${s.addr}</div>
+      </div>
+      <div class="detail-loc-price">${s.price}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('detailLocations').innerHTML = locHtml;
+
+  // Show modal
+  document.getElementById('detailModal').classList.add('open');
+
+  // Animate flavor bars after paint
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.flavor-fill[data-target]').forEach(el => {
+        el.style.width = el.dataset.target;
+      });
+    });
+  });
+}
+
+function closeDetailModal(e, force) {
+  if (force || (e && e.target === document.getElementById('detailModal'))) {
+    document.getElementById('detailModal').classList.remove('open');
+  }
+}
+
+// ──────────────────────────────────────────
+// TOAST
+// ──────────────────────────────────────────
+function sfToast(msg) {
+  const wrap = document.getElementById('sfToastWrap');
+  if (!wrap) return;
+  const t = document.createElement('div');
+  t.className = 'sf-toast';
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
+}
+
+// ──────────────────────────────────────────
+// DIRECTIONS
+// ──────────────────────────────────────────
+function openDirections() {
+  const s = stores[activeIdx];
+  if (!s) return;
+  const q = encodeURIComponent(s.addr);
+  window.open('https://www.google.com/maps/dir/?api=1&destination=' + q, '_blank');
+}
+
+const stores = [
+  { name:"Willow Park Wines & Spirits", addr:"10801 Bonaventure Dr SE, Calgary, AB T2J 6Z3", tel:"(403) 296-1640", hours:"9am–10pm",  open:true,  web:"willowpark.net",          type:"liquor", lat:50.9524, lng:-114.0234, bottle:"Dassai 23 Junmai Daiginjo",   brewery:"Asahi Shuzo · Yamaguchi", price:"$68.00" },
+  { name:"Highlander Wine & Spirits",   addr:"6920 Macleod Trail SW, Calgary, AB T2H 0L3",   tel:"(403) 252-2958", hours:"10am–10pm", open:true,  web:"highlanderwine.com",      type:"liquor", lat:50.9948, lng:-114.0727, bottle:"Dassai 23 Junmai Daiginjo",   brewery:"Asahi Shuzo · Yamaguchi", price:"$71.00" },
+  { name:"Kensington Wine Market",      addr:"1257 Kensington Rd NW, Calgary, AB T2N 3P8",   tel:"(403) 283-8000", hours:"Mon–Sat 10am–9pm · Sun 11am–6pm", open:true, web:"kensingtonwinemarket.com", type:"liquor", lat:51.0560, lng:-114.0927, bottle:"Dassai 23 Junmai Daiginjo", brewery:"Asahi Shuzo · Yamaguchi", price:"$64.99" },
+  { name:"Shokunin Restaurant",         addr:"2014 4 St SW, Calgary, AB T2S 1W7",            tel:"(403) 229-3444", hours:"5pm–10pm",  open:true,  web:"shokuninyyc.ca",          type:"resto",  lat:51.0282, lng:-114.0997, bottle:"Dassai 23 Junmai Daiginjo",   brewery:"Asahi Shuzo · Yamaguchi", price:"$79.00" },
+  { name:"Willow Park Wines & Spirits", addr:"10801 Bonaventure Dr SE, Calgary, AB T2J 6Z3", tel:"(403) 296-1640", hours:"9am–10pm",  open:true,  web:"willowpark.net",          type:"liquor", lat:50.9524, lng:-114.0234, bottle:"Dassai 39 Junmai Daiginjo",   brewery:"Asahi Shuzo · Yamaguchi", price:"$44.00" },
+  { name:"Wa's Japanese Restaurant",    addr:"1628 17 Ave SW, Calgary, AB T2T 0E7",          tel:"(403) 245-8383", hours:"11am–9pm",  open:true,  web:"wasrestaurant.ca",        type:"resto",  lat:51.0333, lng:-114.0878, bottle:"Kubota Manju Junmai Daiginjo", brewery:"Asahi Shuzo · Niigata",   price:"$58.00" },
+];
+
+// ─── Init favorites (safe to call here — stores is now defined) ───
+(function initFavorites() {
+  updateFavBadge();
+  renderFavsPanel();
+})();
+
+// ─── Leaflet Map ───
+let map = null;
+let leafletMarkers = [];
+
+function initMap() {
+  if (map) return;
+
+  // Centre on Calgary
+  map = L.map('leaflet-map', { zoomControl: false }).setView([51.020, -114.062], 12);
+
+  // OpenStreetMap tiles
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  }).addTo(map);
+
+  // Custom zoom control (top-right)
+  L.control.zoom({ position: 'topright' }).addTo(map);
+
+  // Add markers for the first 4 unique stores (cards 0–3)
+  const pinColors = ['#c0392b', '#b8922a', '#c0392b', '#c0392b'];
+  stores.slice(0, 4).forEach((s, idx) => {
+    const iconHtml = `
+      <div style="
+        width:36px;height:44px;position:relative;cursor:pointer;
+        filter:drop-shadow(0 2px 5px rgba(0,0,0,.35));
+      ">
+        <svg viewBox="0 0 36 44" width="36" height="44">
+          <path d="M18 0C8.06 0 0 8.06 0 18c0 13.5 18 26 18 26s18-12.5 18-26C36 8.06 27.94 0 18 0z"
+            fill="${pinColors[idx]}" stroke="rgba(255,255,255,.25)" stroke-width="1"/>
+          <text x="18" y="22" text-anchor="middle" dominant-baseline="middle"
+            font-size="13" fill="white" font-family="serif">酒</text>
+        </svg>
+      </div>`;
+
+    const icon = L.divIcon({
+      html: iconHtml,
+      className: '',
+      iconSize: [36, 44],
+      iconAnchor: [18, 44],
+      popupAnchor: [0, -50],
+    });
+
+    const statusDot = s.open
+      ? `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#3a8a4a;margin-right:4px;vertical-align:middle;"></span><span style="color:#3a8a4a;font-size:.65rem;">Open</span>`
+      : `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#c0392b;margin-right:4px;vertical-align:middle;"></span><span style="color:#c0392b;font-size:.65rem;">Closed</span>`;
+
+    const typeLabel = s.type === 'resto' ? '🍶 Restaurant' : '🏪 Liquor Store';
+
+    const popupHtml = `
+      <div style="font-family:'Noto Serif JP',serif;min-width:220px;max-width:260px;padding:2px 0;">
+
+        <!-- Store type badge -->
+        <div style="font-family:'DM Mono',monospace;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;
+          color:#7a9e8e;margin-bottom:.35rem;">${typeLabel}</div>
+
+        <!-- Store name -->
+        <div style="font-family:'Shippori Mincho',serif;font-size:1rem;font-weight:800;
+          color:#1a1008;line-height:1.2;margin-bottom:.5rem;">${s.name}</div>
+
+        <!-- Bottle divider -->
+        <div style="border-top:1px solid #e8e0d0;padding-top:.45rem;margin-bottom:.45rem;">
+          <div style="font-size:.62rem;font-family:'DM Mono',monospace;color:#b8922a;
+            letter-spacing:.08em;text-transform:uppercase;margin-bottom:.2rem;">Bottle Available</div>
+          <div style="font-size:.85rem;font-weight:600;color:#1a1008;">${s.bottle}</div>
+          <div style="font-size:.65rem;color:#a89878;font-family:'DM Mono',monospace;">${s.brewery}</div>
+          <div style="font-size:1rem;font-weight:700;color:#c0392b;font-family:'Shippori Mincho',serif;
+            margin-top:.2rem;">${s.price}</div>
+        </div>
+
+        <!-- Address -->
+        <div style="border-top:1px solid #e8e0d0;padding-top:.4rem;">
+          <div style="display:flex;align-items:flex-start;gap:.4rem;margin-bottom:.3rem;">
+            <span style="font-size:.75rem;margin-top:1px;">📍</span>
+            <span style="font-size:.68rem;color:#5a4a35;font-family:'DM Mono',monospace;
+              line-height:1.4;">${s.addr}</span>
+          </div>
+
+          <!-- Phone -->
+          <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.3rem;">
+            <span style="font-size:.75rem;">📞</span>
+            <a href="tel:${s.tel.replace(/\D/g,'')}"
+              style="font-size:.72rem;color:#c0392b;text-decoration:none;
+              font-family:'DM Mono',monospace;">${s.tel}</a>
+          </div>
+
+          <!-- Hours -->
+          <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.35rem;">
+            <span style="font-size:.75rem;">🕐</span>
+            <span style="font-size:.65rem;color:#7a6a55;font-family:'DM Mono',monospace;">${s.hours}</span>
+            &nbsp;${statusDot}
+          </div>
+
+          <!-- Website -->
+          <div style="display:flex;align-items:center;gap:.4rem;">
+            <span style="font-size:.75rem;">🌐</span>
+            <a href="https://${s.web}" target="_blank"
+              style="font-size:.68rem;color:#c0392b;text-decoration:none;
+              font-family:'DM Mono',monospace;">${s.web}</a>
+          </div>
+        </div>
+      </div>`;
+
+    const marker = L.marker([s.lat, s.lng], { icon })
+      .addTo(map)
+      .bindPopup(popupHtml, {
+        maxWidth: 280,
+        className: 'sake-popup',
+      });
+
+    // Click: open popup only — no list navigation
+    marker.on('click', () => {
+      highlightMarker(idx);
+    });
+
+    leafletMarkers.push(marker);
+  });
+
+  // Select first marker
+  highlightMarker(0);
+}
+
+function highlightMarker(idx) {
+  // Re-render all markers, making the active one slightly larger
+  leafletMarkers.forEach((m, i) => {
+    const pinColors = ['#c0392b', '#b8922a', '#7a9e8e', '#c0392b'];
+    const isActive = i === idx;
+    const size = isActive ? 44 : 36;
+    const anchorY = isActive ? 52 : 44;
+    const s = stores[i];
+    const iconHtml = `
+      <div style="width:${size}px;height:${anchorY}px;position:relative;
+        filter:drop-shadow(0 ${isActive?4:2}px ${isActive?8:5}px rgba(0,0,0,.4));
+        transition:all .2s;">
+        <svg viewBox="0 0 36 44" width="${size}" height="${anchorY}">
+          <path d="M18 0C8.06 0 0 8.06 0 18c0 13.5 18 26 18 26s18-12.5 18-26C36 8.06 27.94 0 18 0z"
+            fill="${pinColors[i]}" stroke="${isActive?'white':'rgba(255,255,255,.25)'}"
+            stroke-width="${isActive?2:1}"/>
+          <text x="18" y="22" text-anchor="middle" dominant-baseline="middle"
+            font-size="${isActive?14:11}" fill="white" font-family="serif">酒</text>
+        </svg>
+        ${isActive ? '<div style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:12px;height:12px;background:rgba(192,57,43,.3);border-radius:50%;animation:pulse 1.5s infinite;"></div>' : ''}
+      </div>`;
+    m.setIcon(L.divIcon({
+      html: iconHtml,
+      className: '',
+      iconSize: [size, anchorY],
+      iconAnchor: [size/2, anchorY],
+      popupAnchor: [0, -(anchorY+4)],
+    }));
+  });
+  // Pan map to active store
+  if (stores[idx]) {
+    map.panTo([stores[idx].lat, stores[idx].lng], { animate: true, duration: 0.5 });
+  }
+}
+
+let isDesktop = false;
+let activeIdx  = 0;
+
+function toggleView() {
+  isDesktop = !isDesktop;
+  document.body.classList.toggle('desktop-mode', isDesktop);
+
+  const btn = document.getElementById('viewToggleBtn');
+  const mIcon = btn.querySelector('.mobile-icon');
+  const dIcon = btn.querySelector('.desktop-icon');
+  mIcon.style.display = isDesktop ? 'none' : '';
+  dIcon.style.display = isDesktop ? '' : 'none';
+
+  if (isDesktop) {
+    document.getElementById('listPanel').style.display = 'block';
+    document.getElementById('mapPanel').style.display  = 'block';
+    updateSearchHeight();
+    setTimeout(() => { initMap(); map && map.invalidateSize(); }, 100);
+  } else {
+    switchTab(currentTab, document.getElementById('tab-' + currentTab));
+    updateSearchHeight();
+  }
+}
+
+let currentTab = 'list';
+function switchTab(name, el) {
+  currentTab = name;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  // Hide all panels
+  document.getElementById('listPanel').classList.remove('active');
+  document.getElementById('mapPanel').classList.remove('active');
+  const favsPanel = document.getElementById('favsPanel');
+  const guidePanel = document.getElementById('guidePanel');
+  if (favsPanel) favsPanel.classList.remove('active');
+  if (guidePanel) guidePanel.classList.remove('active');
+  // Show selected
+  if (name === 'list') document.getElementById('listPanel').classList.add('active');
+  else if (name === 'map') document.getElementById('mapPanel').classList.add('active');
+  else if (name === 'favs') { if (favsPanel) { favsPanel.classList.add('active'); renderFavsPanel(); } }
+  else if (name === 'guide') { if (guidePanel) guidePanel.classList.add('active'); }
+  if (name === 'map') {
+    setTimeout(() => { initMap(); map && map.invalidateSize(); }, 80);
+  }
+}
+
+function selectCard(el, idx) {
+  document.querySelectorAll('.result-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  activeIdx = idx;
+  updateDetails(idx);
+  if (map && idx < leafletMarkers.length) highlightMarker(idx);
+}
+
+function selectCardByIdx(idx) {
+  const card = document.getElementById('card-' + idx);
+  if (card) {
+    document.querySelectorAll('.result-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    if (!isDesktop) {
+      switchTab('list', document.getElementById('tab-list'));
+      setTimeout(() => card.scrollIntoView({ behavior:'smooth', block:'nearest' }), 100);
+    }
+  }
+  activeIdx = idx;
+  updateDetails(idx);
+}
+
+function updateDetails(idx) {
+  const s = stores[idx] || stores[0];
+  document.getElementById('storeName').textContent = s.name;
+  document.getElementById('storeAddr').textContent = s.addr;
+  document.getElementById('storeHours').textContent = s.hours;
+  const webEl = document.getElementById('storeWeb');
+  const webLabel = document.getElementById('storeWebLabel');
+  webEl.href = 'https://' + s.web;
+  webLabel.textContent = s.web;
+  document.getElementById('storeIconSm').textContent = s.type === 'resto' ? '🍶' : '🏪';
+  const dot  = document.getElementById('statusDot');
+  const txt  = document.getElementById('statusText');
+  if (s.open) {
+    dot.style.background = '#3a8a4a';
+    dot.style.animation  = 'blink 2s infinite';
+    txt.style.color      = '#5ab870';
+    txt.textContent      = 'Open';
+  } else {
+    dot.style.background = '#c0392b';
+    dot.style.animation  = 'none';
+    txt.style.color      = '#e05545';
+    txt.textContent      = 'Closed';
+  }
+}
+
+function onProvinceChange(sel) {
+  const provinceNames = {
+    AB:'Alberta', BC:'British Columbia', ON:'Ontario', QC:'Québec',
+    MB:'Manitoba', SK:'Saskatchewan', NS:'Nova Scotia', NB:'New Brunswick',
+    NL:'Newfoundland & Labrador', PE:'Prince Edward Island',
+    NT:'Northwest Territories', YT:'Yukon', NU:'Nunavut'
+  };
+  const code = sel.value;
+  const name = provinceNames[code] || code;
+  const banner = document.getElementById('regionBanner');
+  if (banner) banner.textContent = name + ', ' + code + ' — Results Restricted to This Province';
+  doSearch();
+}
+
+function toggleChip(el) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  doSearch();
+}
+
+function doSearch() {
+  const query = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+  const activeChip = document.querySelector('.chip.active');
+  const chipFilter = activeChip ? activeChip.textContent.trim().toLowerCase() : 'all types';
+
+  // Pull records from the live DB
+  let records = (dmDb && dmDb.records) ? [...dmDb.records] : [];
+
+  // Filter by query
+  if (query) {
+    records = records.filter(r => {
+      const hay = [r.name, r.type, r.store, r.price, r.sku].join(' ').toLowerCase();
+      return hay.includes(query);
+    });
+  }
+
+  // Filter by chip
+  if (chipFilter !== 'all types') {
+    records = records.filter(r => (r.type || '').toLowerCase().includes(chipFilter));
+  }
+
+  // Sort
+  const parsePrice = s => parseFloat((s || '').replace(/[^0-9.]/g, '')) || 0;
+  if (sortBy === 'price_asc')  records.sort((a,b) => parsePrice(a.price) - parsePrice(b.price));
+  else if (sortBy === 'price_desc') records.sort((a,b) => parsePrice(b.price) - parsePrice(a.price));
+  else if (sortBy === 'name')  records.sort((a,b) => (a.name||'').localeCompare(b.name||''));
+
+  // Update counts
+  const countEl = document.getElementById('resultsCount');
+  if (countEl) countEl.textContent = records.length + ' result' + (records.length !== 1 ? 's' : '');
+  const badge = document.getElementById('countBadge');
+  if (badge) badge.textContent = records.length;
+
+  // Update price strip
+  if (records.length > 0) {
+    const prices = records.map(r => parsePrice(r.price)).filter(p => p > 0);
+    if (prices.length) {
+      const min = Math.min(...prices), max = Math.max(...prices);
+      const minEl = document.getElementById('priceMin'), maxEl = document.getElementById('priceMax');
+      if (minEl) minEl.textContent = '$' + min.toFixed(0);
+      if (maxEl) maxEl.textContent = '$' + max.toFixed(0);
+    }
+  }
+
+  const container = document.getElementById('resultsContainer');
+  if (!container) return;
+
+  // ── Render local results ──
+  if (records.length > 0) {
+    const primary   = records.filter(r => !query || r.name.toLowerCase().includes(query));
+    const secondary = records.filter(r => query && !r.name.toLowerCase().includes(query));
+    let html = '';
+    primary.forEach((r, i)   => { html += buildCard(r, i); });
+    if (secondary.length) {
+      const provText = document.getElementById('provinceSelect')?.options[document.getElementById('provinceSelect').selectedIndex]?.text || 'Your Province';
+      html += `<div class="suggest-divider">Similar Bottles — ${provText}</div>`;
+      secondary.forEach((r, i) => { html += buildCard(r, primary.length + i, true); });
+    }
+    container.innerHTML = html;
+
+    favorites.forEach(key => {
+      const btn = document.getElementById('fav-db-' + key);
+      if (btn) btn.classList.add('active');
+    });
+    const firstCard = container.querySelector('.result-card');
+    if (firstCard) { firstCard.classList.add('selected'); updateDetailsFromRecord(records[0]); }
+
+    // Flash confirm
+    const bar = document.querySelector('.search-bar');
+    bar.style.borderColor = 'var(--vermillion)';
+    setTimeout(() => bar.style.borderColor = '', 400);
+
+    // If query exists, still fetch web results and append below
+    if (query) webSearchSake(query, container, true);
+
+  } else if (query) {
+    // No local results — show searching state then go to web
+    container.innerHTML = `
+      <div id="webSearchState" style="padding:2.5rem 1.5rem;text-align:center;">
+        <div style="font-size:1.8rem;margin-bottom:.7rem;" id="webSearchIcon">🔍</div>
+        <div style="font-family:'Shippori Mincho',serif;font-size:.95rem;color:var(--ink);margin-bottom:.3rem;">Not in local database</div>
+        <div style="font-family:'DM Mono',monospace;font-size:.6rem;color:#aaa;letter-spacing:.05em;margin-bottom:1rem;">Searching the web for "<strong style="color:var(--gold)">${escHtml(query)}</strong>"…</div>
+        <div class="web-search-spinner"></div>
+      </div>`;
+    webSearchSake(query, container, false);
+  } else {
+    container.innerHTML = `
+      <div style="padding:3rem 1.5rem;text-align:center;">
+        <div style="font-size:2rem;margin-bottom:.7rem;">🍶</div>
+        <div style="font-family:'Shippori Mincho',serif;font-size:.95rem;color:var(--ink);margin-bottom:.4rem;">Start searching</div>
+        <div style="font-family:'DM Mono',monospace;font-size:.6rem;color:#aaa;letter-spacing:.05em;">Enter a sake name, type, or store above</div>
+      </div>`;
+  }
+
+  // Flash confirm
+  const bar = document.querySelector('.search-bar');
+  if (bar) { bar.style.borderColor = 'var(--vermillion)'; setTimeout(() => bar.style.borderColor = '', 400); }
+}
+
+// ── Web search via Anthropic API ──
+async function webSearchSake(query, container, hasLocalResults) {
+  const province = document.getElementById('provinceSelect')?.value || 'AB';
+  const provinceNames = { AB:'Alberta', BC:'British Columbia', ON:'Ontario', QC:'Quebec', MB:'Manitoba', SK:'Saskatchewan' };
+  const provinceName = provinceNames[province] || province;
+
+  const prompt = `Search for the sake "${query}" available for purchase in ${provinceName}, Canada. 
+Find real retailers, restaurants, or liquor stores that carry it. 
+Return ONLY a JSON array (no markdown, no explanation) with up to 6 results in this exact shape:
+[{"name":"<sake name>","type":"<Junmai/Daiginjo/Ginjo/Nigori/etc>","store":"<store name>","price":"<price with $>","addr":"<address>","web":"<website domain only>","notes":"<1 sentence about this sake>"}]
+If you cannot find specific retailers, return results with store:"Available Online" and a real online retailer URL.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) throw new Error(`API blocked or unavailable (${res.status})`);
+    let data;
+    try { data = await res.json(); } catch(e) { throw new Error('API returned non-JSON response — network may be blocking requests'); }
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+
+    // Parse JSON from response
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) throw new Error('No JSON array in response');
+    const webResults = JSON.parse(jsonMatch[0]);
+    if (!Array.isArray(webResults) || webResults.length === 0) throw new Error('Empty results');
+
+    // Render web results
+    const divider = `
+      <div class="suggest-divider web-divider">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Web Results — ${provinceName}
+      </div>`;
+
+    let webHtml = '';
+    webResults.forEach((r, i) => {
+      webHtml += buildWebCard(r, i);
+    });
+
+    if (hasLocalResults) {
+      container.innerHTML += divider + webHtml;
+    } else {
+      container.innerHTML = divider + webHtml;
+    }
+
+  } catch (err) {
+    if (!hasLocalResults) {
+      container.innerHTML = `
+        <div style="padding:3rem 1.5rem;text-align:center;">
+          <div style="font-size:2rem;margin-bottom:.7rem;">🌐</div>
+          <div style="font-family:'Shippori Mincho',serif;font-size:.95rem;color:var(--ink);margin-bottom:.4rem;">Web search unavailable</div>
+          <div style="font-family:'DM Mono',monospace;font-size:.6rem;color:#aaa;letter-spacing:.05em;">Check your connection or try a different search</div>
+        </div>`;
+    }
+  }
+}
+
+// Store logo colors keyed by store name fragment
+const storeColors = {
+  'willow':      { bg:'#1a3a1a', stroke:'#5a9a5a', text:'#8aca8a', kanji:'🌿' },
+  'highlander':  { bg:'#1a1a3a', stroke:'#6a6aaa', text:'#9a9aca', kanji:'⛰' },
+  'kensington':  { bg:'#2a1a0a', stroke:'#c8a060', text:'#c8a060', kanji:'🍷' },
+  'shokunin':    { bg:'#1e0a0a', stroke:'#c0392b', text:'#e07060', kanji:'匠' },
+  "wa's":        { bg:'#0a1a2a', stroke:'#4a90b8', text:'#7ab8d8', kanji:'和' },
+  'default':     { bg:'#1a1008', stroke:'#b8922a', text:'#d4ad50', kanji:'酒' },
+};
+
+function getStoreTheme(storeName) {
+  const key = (storeName || '').toLowerCase();
+  for (const [fragment, theme] of Object.entries(storeColors)) {
+    if (key.includes(fragment)) return theme;
+  }
+  return storeColors.default;
+}
+
+// ── Card data registry (avoids inline JSON in onclick attributes) ──
+const cardRegistry = {};
+let cardRegistryIdx = 0;
+function registerCard(data) {
+  const id = 'cr_' + (cardRegistryIdx++);
+  cardRegistry[id] = data;
+  return id;
+}
+
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function selectCardFromRecord(el, rid) {
+  const r = cardRegistry[rid];
+  if (!r) return;
+  document.querySelectorAll('#resultsContainer .result-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  updateDetailsFromRecord(r);
+  const idx = stores.findIndex(s => s.name === r.store);
+  if (map && idx >= 0 && idx < leafletMarkers.length) highlightMarker(idx);
+}
+
+function buildCard(r, localIdx, isSuggestion = false) {
+  const rid = registerCard(r);
+  const theme = getStoreTheme(r.store);
+  const isFav = favorites.includes('db-' + (r.sku || r.name + r.store));
+  const favKey = 'db-' + (r.sku || r.name + r.store);
+  const detail = sakeDetailData[r.name] || {};
+  const typeTag = r.type || detail.type || 'Sake';
+  const statusClass = r.status === 'found' ? 'tag-in' : (r.status === 'low' ? 'tag-low' : 'tag-out');
+  const statusLabel = r.status === 'found' ? 'In Stock' : (r.status === 'low' ? 'Low Stock' : 'Out of Stock');
+  const storeType = /restaurant|sushi|japanese|izakaya/i.test(r.store) ? 'resto' : 'liquor';
+  const storeTypeBadge = storeType === 'resto'
+    ? '<span class="store-type-badge badge-resto">Restaurant</span>'
+    : '<span class="store-type-badge badge-liquor">Liquor Store</span>';
+  const bgStyle = isSuggestion ? 'background:rgba(192,57,43,.025)' : '';
+  const hasDetail = !!sakeDetailData[r.name];
+  const safeFavKey = favKey.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+
+  return `<div class="result-card" onclick="selectCardFromRecord(this,'${rid}')" style="${bgStyle}">
+    <button class="fav-btn${isFav?' active':''}" onclick="event.stopPropagation();toggleFavRecord('${safeFavKey}',this)" title="Save">
+      <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+    </button>
+    <div class="logo-thumb" style="background:${theme.bg};">
+      <svg viewBox="0 0 60 60" width="44" height="44">
+        <circle cx="30" cy="30" r="28" fill="${theme.bg}" stroke="${theme.stroke}" stroke-width="2"/>
+        <text x="30" y="36" text-anchor="middle" font-size="18" fill="${theme.stroke}" font-family="serif">${theme.kanji}</text>
+      </svg>
+    </div>
+    <div class="card-body" style="flex:1;min-width:0;">
+      <div class="card-store-heading">${escHtml(r.store)}</div>
+      <div class="card-bottle-sub">${escHtml(r.name)}</div>
+      <div class="card-brewery-line">${escHtml(detail.brewery || typeTag)}</div>
+      <div class="card-meta" style="margin-bottom:0;margin-top:.4rem;">
+        ${storeTypeBadge}
+        <span class="tag tag-type">${escHtml(typeTag)}</span>
+        <span class="tag ${statusClass}">${statusLabel}</span>
+      </div>
+    </div>
+    <div class="card-right" style="align-items:flex-end;justify-content:flex-start;padding-top:.1rem;">
+      <div class="card-price">${escHtml(r.price||'')}</div>
+      ${hasDetail ? `<button onclick="event.stopPropagation();openDetailModal('${r.name.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}');return false;" style="background:none;border:1px solid rgba(192,57,43,.3);color:var(--vermillion);font-family:'DM Mono',monospace;font-size:.5rem;letter-spacing:.07em;padding:.18rem .45rem;border-radius:2px;cursor:pointer;text-transform:uppercase;margin-top:.2rem;white-space:nowrap;">Info</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function buildWebCard(r, idx) {
+  const rid = registerCard(r);
+  const theme = getStoreTheme(r.store);
+  const storeType = /restaurant|sushi|japanese|izakaya|ramen/i.test(r.store) ? 'resto' : 'liquor';
+  const storeTypeBadge = storeType === 'resto'
+    ? '<span class="store-type-badge badge-resto">Restaurant</span>'
+    : '<span class="store-type-badge badge-liquor">Liquor Store</span>';
+  const webDomain = (r.web || '').replace(/^https?:\/\//,'').replace(/\/.*/,'');
+  const addrLine = r.addr ? `<div class="store-block-addr"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>${escHtml(r.addr)}</div>` : '';
+  const webLine = webDomain ? `<a class="store-block-web" href="https://${webDomain}" target="_blank" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>${escHtml(webDomain)}</a>` : '';
+
+  return `<div class="result-card web-result-card" style="background:rgba(122,158,142,.04);border-left:3px solid var(--celadon);">
+    <div class="web-badge">WEB</div>
+    <div class="logo-thumb" style="background:${theme.bg};">
+      <svg viewBox="0 0 60 60" width="44" height="44">
+        <circle cx="30" cy="30" r="28" fill="${theme.bg}" stroke="${theme.stroke}" stroke-width="2"/>
+        <text x="30" y="36" text-anchor="middle" font-size="18" fill="${theme.stroke}" font-family="serif">${theme.kanji}</text>
+      </svg>
+    </div>
+    <div class="card-body" style="flex:1;min-width:0;">
+      <div class="card-store-heading">${escHtml(r.store)}</div>
+      <div class="card-bottle-sub">${escHtml(r.name)}</div>
+      <div class="card-brewery-line">${escHtml(r.notes || r.type || '')}</div>
+      <div class="card-meta" style="margin-bottom:0;margin-top:.4rem;">
+        ${storeTypeBadge}
+        <span class="tag tag-type">${escHtml(r.type || 'Sake')}</span>
+      </div>
+      ${(addrLine || webLine) ? `<div class="store-block">${addrLine}${webLine}</div>` : ''}
+    </div>
+    <div class="card-right" style="align-items:flex-end;justify-content:flex-start;padding-top:.1rem;">
+      <div class="card-price">${escHtml(r.price || '')}</div>
+      <button onclick="event.stopPropagation();addWebResultToDb('${rid}',this)" class="notify-btn" style="margin-top:.3rem;white-space:nowrap;">+ Add</button>
+    </div>
+  </div>`;
+}
+
+function addWebResultToDb(rid, btn) {
+  const r = cardRegistry[rid];
+  if (!r) return;
+  const record = {
+    sku: 'WEB-' + Date.now(),
+    name: r.name || '',
+    type: r.type || '',
+    store: r.store || '',
+    price: r.price || '',
+    status: 'found',
+    added: new Date().toISOString()
+  };
+  if (!dmDb.records) dmDb.records = [];
+  dmDb.records.unshift(record);
+  dmSaveDb();
+  btn.textContent = '✓ Saved';
+  btn.disabled = true;
+  btn.style.background = 'rgba(58,138,74,.2)';
+  btn.style.color = '#6aba7a';
+  btn.style.borderColor = 'rgba(58,138,74,.3)';
+  sfToast('Added to local database');
+}
+
+function updateDetailsFromRecord(r) {
+  if (!r) return;
+  const storeType = /restaurant|sushi|japanese|izakaya/i.test(r.store) ? 'resto' : 'liquor';
+  const s = stores.find(st => st.name === r.store) || {
+    name: r.store, addr: '', hours: '', open: true, web: '', type: storeType
+  };
+  document.getElementById('storeName').textContent = r.store || '';
+  document.getElementById('storeAddr').textContent = s.addr || '';
+  document.getElementById('storeHours').textContent = s.hours || '';
+  const webEl = document.getElementById('storeWeb');
+  const webLabel = document.getElementById('storeWebLabel');
+  if (s.web) { webEl.href = 'https://' + s.web; webLabel.textContent = s.web; webEl.style.display=''; }
+  else { webEl.style.display='none'; }
+  document.getElementById('storeIconSm').textContent = storeType === 'resto' ? '🍶' : '🏪';
+  const dot = document.getElementById('statusDot'), txt = document.getElementById('statusText');
+  if (s.open) { dot.style.background='#3a8a4a'; dot.style.animation='blink 2s infinite'; txt.style.color='#5ab870'; txt.textContent='Open'; }
+  else        { dot.style.background='#c0392b'; dot.style.animation='none'; txt.style.color='#e05545'; txt.textContent='Closed'; }
+}
+
+function toggleFavRecord(key, btn) {
+  const i = favorites.indexOf(key);
+  if (i >= 0) { favorites.splice(i,1); btn.classList.remove('active'); sfToast('Removed from saved'); }
+  else        { favorites.push(key);   btn.classList.add('active');    sfToast('❤️ Saved!'); }
+  localStorage.setItem('sf_favorites', JSON.stringify(favorites));
+  updateFavBadge();
+  renderFavsPanel();
+}
+
+// Measure the search wrap height dynamically
+function updateSearchHeight() {
+  const sw = document.querySelector('.search-wrap');
+  const h  = sw.offsetHeight;
+  document.documentElement.style.setProperty('--search-h', h + 'px');
+}
+
+// Init
+window.addEventListener('load', updateSearchHeight);
+window.addEventListener('resize', updateSearchHeight);
+
+// ═══════════════════════════════════════
+// DATA MANAGER
+// ═══════════════════════════════════════
+let dmDb = { version:1, records:[], lastUpload:null };
+
+// ── Supabase config — fill in your values from supabase.com ──
+const SUPA_URL = 'https://ciyzagduxqtyvrgbwqkn.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNpeXphZ2R1eHF0eXZyZ2J3cWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE3MTkyOTUsImV4cCI6MjA4NzI5NTI5NX0.M14lTyUuXuLsDTIS44zka0jaZfAvbwK7B-7wzMQB7V0';
+
+const supaConfigured = () => SUPA_URL && SUPA_KEY;
+
+// Fetch all bottles from Supabase into dmDb
+async function supaFetch() {
+  if (!supaConfigured()) return false;
+  try {
+    const res = await fetch(`${SUPA_URL}/rest/v1/bottles?select=*&order=added.desc`, {
+      headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${SUPA_KEY}` }
+    });
+    if (!res.ok) throw new Error(`Supabase fetch failed: ${res.status}`);
+    const rows = await res.json();
+    dmDb.records = rows.map(r => ({
+      sku: r.sku, name: r.name, type: r.type||'', store: r.store||'',
+      price: r.price||'', notes: r.notes||'', status: r.status||'found',
+      added: r.added
+    }));
+    dmDb.lastUpload = rows[0]?.added || null;
+    // Also cache to localStorage
+    localStorage.setItem('sakefinder_db', JSON.stringify(dmDb));
+    return true;
+  } catch(e) {
+    console.warn('Supabase fetch error:', e.message);
+    return false;
+  }
+}
+
+// Upsert an array of records to Supabase
+async function supaUpsert(records) {
+  if (!supaConfigured() || !records.length) return false;
+  try {
+    const rows = records.map(r => ({
+      sku: r.sku, name: r.name, type: r.type||'', store: r.store||'',
+      price: r.price||'', notes: r.notes||'', status: r.status||'found',
+      added: r.added || new Date().toISOString()
+    }));
+    const res = await fetch(`${SUPA_URL}/rest/v1/bottles`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPA_KEY,
+        'Authorization': `Bearer ${SUPA_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify(rows)
+    });
+    if (!res.ok) { const t = await res.text(); throw new Error(`${res.status}: ${t.slice(0,120)}`); }
+    return true;
+  } catch(e) {
+    console.warn('Supabase upsert error:', e.message);
+    return false;
+  }
+}
+let dmCsvRows = [];
+let dmRestorePayload = null;
+let dmSortField = 'added', dmSortDir = 'desc';
+
+function openDataManager()  { document.getElementById('dmOverlay').classList.add('open'); dmLoadDb(); }
+function closeDataManager() { document.getElementById('dmOverlay').classList.remove('open'); }
+
+function dmLoadDb() {
+  try { const r = localStorage.getItem('sakefinder_db'); if (r) dmDb = JSON.parse(r); } catch(e) {}
+  const statsEl = document.getElementById('dmStatTotal');
+  if (statsEl) dmUpdateStats();
+  const tableEl = document.getElementById('dmDbBody');
+  if (tableEl) dmRenderTable();
+}
+function dmSaveDb() {
+  // Always persist to localStorage first — no DOM dependency
+  localStorage.setItem('sakefinder_db', JSON.stringify(dmDb));
+  if (typeof dmAutoBackup === 'function') dmAutoBackup();
+  // Only update UI if overlay elements are present
+  const statsEl = document.getElementById('dmStatTotal');
+  if (statsEl) dmUpdateStats();
+  const tableEl = document.getElementById('dmDbBody');
+  if (tableEl) dmRenderTable();
+}
+function dmUpdateStats() {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set('dmStatTotal',  dmDb.records.length);
+  set('dmStatStores', new Set(dmDb.records.map(r=>r.store)).size || 0);
+  set('dmStatLast',   dmDb.lastUpload ? new Date(dmDb.lastUpload).toLocaleDateString('en-CA',{month:'short',day:'numeric'}) : '—');
+  set('dmStatVer',    'v'+(dmDb.version||1));
+  set('dmRecordBadge', dmDb.records.length+' records');
+}
+
+// CSV
+document.addEventListener('DOMContentLoaded', function(){
+  const zone  = document.getElementById('dmCsvZone');
+  const input = document.getElementById('dmCsvInput');
+  if(zone){
+    zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', ()=>zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e=>{ e.preventDefault(); zone.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f&&f.name.endsWith('.csv')) dmProcessCsv(f); else dmToast('Drop a .csv file','error'); });
+  }
+  if(input) input.addEventListener('change', e=>{ if(e.target.files[0]) dmProcessCsv(e.target.files[0]); });
+
+  const rzone = document.getElementById('dmRestoreZone');
+  if(rzone){
+    rzone.addEventListener('dragover',e=>{e.preventDefault();rzone.classList.add('drag-over');});
+    rzone.addEventListener('dragleave',()=>rzone.classList.remove('drag-over'));
+    rzone.addEventListener('drop',e=>{e.preventDefault();rzone.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f&&f.name.endsWith('.json'))dmReadRestore(f);else dmToast('Drop a .json file','error');});
+  }
+});
+
+function dmProcessCsv(file) {
+  document.getElementById('dmFileTag').style.display='flex';
+  document.getElementById('dmFileName').textContent=file.name;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const lines=e.target.result.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim().split('\n').filter(l=>l.trim());
+    if(lines.length<2){dmToast('CSV needs header + data row','error');return;}
+
+    const hdr=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,'').toLowerCase());
+    const si = hdr.findIndex(h=>h.includes('href')||h.includes('sku')||h.includes('item')||h==='id'||h.includes('code'));
+    const ni = hdr.findIndex(h=>h.includes('name')||h.includes('sake')||h.includes('bottle')||h.includes('product'));
+    if(si<0&&ni<0){dmToast('Cannot find SKU or Name column in this CSV','error');return;}
+
+    const allRows = lines.slice(1).map((l,i)=>{
+      const c=dmParseLine(l);
+      const sku  = si>=0 ? (c[si]||'').trim() : String(Date.now()+i);
+      const name = ni>=0 ? (c[ni]||'').trim() : '';
+      if(!sku && !name) return null;
+      return { id:'r'+i, sku, name, type:'', store:'', price:'', notes:'', status:'pending' };
+    }).filter(Boolean);
+
+    if(!allRows.length){dmToast('No valid rows found','error');return;}
+
+    // ── Resume logic: skip SKUs already in the database ──
+    const existingSkus = new Set(dmDb.records.map(r=>String(r.sku)));
+    dmCsvRows = allRows.filter(r => !existingSkus.has(String(r.sku)));
+    const skipped = allRows.length - dmCsvRows.length;
+
+    if(!dmCsvRows.length){
+      dmToast(`All ${allRows.length} rows already in database — nothing to enrich`, 'success');
+      closeDataManager();
+      doSearch();
+      return;
+    }
+
+    const msg = skipped > 0
+      ? `Resuming — ${skipped} already saved, enriching ${dmCsvRows.length} remaining…`
+      : `${dmCsvRows.length} rows loaded — enriching…`;
+    dmToast(msg, 'info');
+    closeDataManager();
+    dmRunBatchEnrich();
+  };
+  reader.readAsText(file);
+}
+
+function dmParseLine(line){
+  const res=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){if(line[i]=='"'){q=!q;continue;}if(line[i]==','&&!q){res.push(cur.trim());cur='';continue;}cur+=line[i];}
+  res.push(cur.trim());return res;
+}
+
+// ─── Floating enrichment bar helpers ───
+function enrichBarShow(lbl, pct) {
+  const bar = document.getElementById('enrichBar');
+  bar.style.display = 'block';
+  bar.classList.remove('done');
+  document.getElementById('enrichBarLbl').textContent  = lbl;
+  document.getElementById('enrichBarPct').textContent  = pct || '';
+  document.getElementById('enrichBarFill').style.width = pct || '0%';
+  document.getElementById('enrichBarIcon').textContent = '⚙️';
+}
+function enrichBarUpdate(lbl, pct) {
+  const bar = document.getElementById('enrichBar');
+  if (!bar) return;
+  document.getElementById('enrichBarLbl').textContent  = lbl;
+  document.getElementById('enrichBarPct').textContent  = pct || '';
+  document.getElementById('enrichBarFill').style.width = pct || '0%';
+}
+function enrichBarDone(lbl) {
+  const bar = document.getElementById('enrichBar');
+  if (!bar) return;
+  bar.classList.add('done');
+  document.getElementById('enrichBarIcon').textContent = '✅';
+  document.getElementById('enrichBarLbl').textContent  = lbl;
+  document.getElementById('enrichBarPct').textContent  = '100%';
+  document.getElementById('enrichBarFill').style.width = '100%';
+  // Change details button to "View DB →"
+  const btn = document.getElementById('enrichBarDetailsBtn');
+  if (btn) { btn.textContent = 'View DB →'; btn.onclick = () => { openDataManager(); }; }
+  // Auto-hide after 8s
+  setTimeout(() => { bar.style.display = 'none'; }, 8000);
+}
+function enrichBarError(lbl) {
+  const bar = document.getElementById('enrichBar');
+  if (!bar) return;
+  bar.classList.add('done');
+  document.getElementById('enrichBarIcon').textContent = '❌';
+  document.getElementById('enrichBarLbl').textContent  = lbl;
+  document.getElementById('enrichBarFill').style.background = 'var(--vermillion)';
+  document.getElementById('enrichBarFill').style.width = '100%';
+  setTimeout(() => { bar.style.display = 'none'; }, 6000);
+}
+
+async function dmRunBatchEnrich() {
+  if(!dmCsvRows.length) return;
+
+  dmCsvRows.forEach(r => r.status = 'searching');
+  enrichBarShow('Preparing enrichment…', '0%');
+
+  const province = document.getElementById('provinceSelect')?.value || 'AB';
+  const provinceNames = {AB:'Alberta',BC:'British Columbia',ON:'Ontario',QC:'Quebec',MB:'Manitoba',SK:'Saskatchewan'};
+  const provinceName = provinceNames[province] || province;
+
+  const CHUNK = 20;
+  const total  = dmCsvRows.length;
+  let processed = 0;
+  let totalSaved = 0;
+
+  for(let start = 0; start < total; start += CHUNK) {
+    const chunk = dmCsvRows.slice(start, start + CHUNK);
+    const chunkNum = Math.floor(start/CHUNK)+1;
+    const totalChunks = Math.ceil(total/CHUNK);
+    const pctStr = Math.round((processed/total)*100)+'%';
+
+    enrichBarUpdate(`Batch ${chunkNum} / ${totalChunks} · ${processed} of ${total} done`, pctStr);
+
+    const itemList = chunk.map((r,i) => `${start+i}. SKU:${r.sku} | ${r.name}`).join('\n');
+
+    const prompt = `You are a drink product database enrichment service for Canada.
+For each item, identify its category (Junmai/Daiginjo/Ginjo/Nigori/Sparkling/Umeshu/Shochu/Wine/Beer/Spirit/Other),
+a retailer in ${provinceName} Canada that carries it, realistic CAD retail price, and a tasting note (max 8 words).
+Return ONLY a raw JSON array. No markdown, no explanation, no extra text.
+Every item MUST appear with its exact idx number.
+[{"idx":<number>,"sku":"...","name":"...","type":"...","store":"...","price":"$X.XX","notes":"...","status":"found"}]
+Use status "notfound" only if you have zero knowledge of the item.
+
+Items:
+${itemList}`;
+
+    let success = false;
+    let lastErr = '';
+
+    for(let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        enrichBarUpdate(`Batch ${chunkNum}/${totalChunks} attempt ${attempt}… (${processed}/${total} done)`, pctStr);
+
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 3000,
+            messages: [{ role: 'user', content: prompt }]
+          })
+        });
+
+        if(!res.ok){ let t=''; try{ t=await res.text(); }catch(e){} throw new Error(`HTTP ${res.status}: ${t.slice(0,120)}`); }
+        let data;
+        try { data = await res.json(); } catch(e) { throw new Error('API returned non-JSON — network may be blocking requests'); }
+        if(data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+
+        const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+        if(!text) throw new Error('Empty response');
+
+        const clean = text.replace(/```json|```/g,'').trim();
+        const jsonMatch = clean.match(/\[[\s\S]*\]/);
+        if(!jsonMatch) throw new Error(`No JSON array. Got: "${text.slice(0,150)}"`);
+
+        const enriched = JSON.parse(jsonMatch[0]);
+        if(!Array.isArray(enriched)) throw new Error('Response not an array');
+
+        enriched.forEach(item => {
+          const row = dmCsvRows[item.idx] ?? dmCsvRows.find(r=>r.sku===String(item.sku));
+          if(!row) return;
+          row.type   = item.type  || '';
+          row.store  = item.store || '';
+          row.price  = item.price || '';
+          row.notes  = item.notes || '';
+          row.status = (item.status==='notfound'||item.status==='other') ? item.status : 'found';
+        });
+
+        success = true;
+        break;
+
+      } catch(err) {
+        lastErr = err.message;
+        if(attempt < 2){
+          enrichBarUpdate(`Batch ${chunkNum} retry… ${lastErr.slice(0,50)}`, pctStr);
+          await new Promise(r=>setTimeout(r,1500));
+        }
+      }
+    }
+
+    if(!success){
+      chunk.forEach(r=>{ if(r.status==='searching') r.status='notfound'; });
+      dmToast(`Batch ${chunkNum} failed: ${lastErr.slice(0,80)}`, 'error');
+    }
+
+    chunk.forEach(r=>{ if(r.status==='searching') r.status='notfound'; });
+    processed += chunk.length;
+
+    const batchFound = chunk.filter(r=>r.status==='found'||r.status==='other');
+    if(batchFound.length){
+      const now = new Date().toISOString();
+      const recs = batchFound.map(r=>({...r, added:now}));
+      const existing = dmDb.records.filter(r=>!recs.find(n=>n.sku===r.sku));
+      dmDb.records = [...existing, ...recs];
+      dmDb.lastUpload = now;
+      dmDb.version = (dmDb.version||1)+1;
+      dmSaveDb();
+      if (supaConfigured()) supaUpsert(recs).catch(()=>{});
+      totalSaved += batchFound.length;
+      enrichBarUpdate(`Saved ${totalSaved} records — batch ${chunkNum}/${totalChunks} done`, Math.round((processed/total)*100)+'%');
+    }
+
+    if(start+CHUNK < total) await new Promise(r=>setTimeout(r,600));
+  }
+
+  const found    = dmCsvRows.filter(r=>r.status==='found').length;
+  const other    = dmCsvRows.filter(r=>r.status==='other').length;
+  const notfound = dmCsvRows.filter(r=>r.status==='notfound').length;
+  enrichBarDone(`✓ ${found+other} of ${total} saved to database`);
+  dmToast(`${found+other} records saved (${notfound} unmatched)`, 'success');
+  document.getElementById('dmBtnUpload').disabled = false;
+  doSearch();
+}
+function dmRenderPreview(){
+  document.getElementById('dmPreviewWrap').classList.add('visible');
+  document.getElementById('dmPreviewCount').textContent=dmCsvRows.length+' rows';
+  document.getElementById('dmPreviewBody').innerHTML=dmCsvRows.map(r=>`
+    <tr>
+      <td class="dm-sku-cell">${dmEsc(r.sku)}</td>
+      <td>${dmEsc(r.name)}</td>
+      <td style="font-size:.68rem;color:var(--mist)">${dmEsc(r.type||'—')}</td>
+      <td style="font-size:.68rem;color:var(--mist);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${dmEsc(r.store)}">${dmEsc(r.store||'—')}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:.65rem;color:#d4ad50">${dmEsc(r.price||'—')}</td>
+      <td>${dmPill(r.status)}</td>
+    </tr>`).join('');
+}
+function dmPill(s){const l={pending:'Pending',searching:'Enriching…',found:'Enriched',notfound:'Not Found',other:'Other'};const cls={found:'found',notfound:'notfound',other:'notfound',searching:'searching',pending:'searching'};const dot=(s==='searching'||s==='pending')?'<span class="dm-pill-dot"></span>':'';return `<span class="dm-pill ${cls[s]||s}">${dot}${l[s]||s}</span>`;}
+function dmUploadToDb(){
+  if(!dmCsvRows.length)return;
+  const now=new Date().toISOString();
+  const recs=dmCsvRows.map(r=>({...r,added:now}));
+  const existing=dmDb.records.filter(r=>!recs.find(n=>n.sku===r.sku));
+  dmDb.records=[...existing,...recs]; dmDb.lastUpload=now; dmDb.version=(dmDb.version||1)+1;
+  dmSaveDb(); dmToast(recs.length+' records saved','success'); dmClearCsv();
+}
+function dmClearCsv(){
+  dmCsvRows=[];
+  document.getElementById('dmCsvInput').value='';
+  document.getElementById('dmFileTag').style.display='none';
+  document.getElementById('dmPreviewWrap').classList.remove('visible');
+  document.getElementById('dmProgress').classList.remove('visible');
+  document.getElementById('dmProgressFill').style.width='0%';
+  document.getElementById('dmBtnUpload').disabled=true;
+}
+
+// DB Table
+function dmRenderTable(){
+  const q=(document.getElementById('dmDbSearch').value||'').toLowerCase();
+  let rows=dmDb.records.filter(r=>!q||r.sku.toLowerCase().includes(q)||r.name.toLowerCase().includes(q)||(r.store||'').toLowerCase().includes(q));
+  rows.sort((a,b)=>{let av=a[dmSortField]||'',bv=b[dmSortField]||'';if(dmSortField==='price'){av=parseFloat(av)||0;bv=parseFloat(bv)||0;}return dmSortDir==='asc'?(av<bv?-1:av>bv?1:0):(av>bv?-1:av<bv?1:0);});
+  const body=document.getElementById('dmDbBody');
+  if(!rows.length){body.innerHTML=`<tr><td colspan="7" class="dm-empty-state">${q?'No matches':'No records — upload CSV to begin'}</td></tr>`;return;}
+  body.innerHTML=rows.map(r=>`
+    <tr>
+      <td style="font-family:'DM Mono',monospace;font-size:.65rem;color:#d4ad50">${dmEsc(r.sku)}</td>
+      <td style="font-family:'Shippori Mincho',serif;font-size:.83rem">${dmEsc(r.name)}</td>
+      <td style="font-size:.7rem;color:var(--mist)">${dmEsc(r.type)}</td>
+      <td style="font-size:.72rem">${dmEsc(r.store||'—')}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:.65rem;color:#d4ad50">${dmEsc(r.price||'—')}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:.6rem;color:var(--mist)">${r.added?new Date(r.added).toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'}):'—'}</td>
+      <td><button class="dm-row-del" onclick="dmDeleteRecord('${dmEsc(r.sku)}')">✕</button></td>
+    </tr>`).join('');
+  document.querySelectorAll('.dm-db-table th[data-sort]').forEach(th=>{ th.classList.remove('sort-asc','sort-desc'); if(th.dataset.sort===dmSortField)th.classList.add('sort-'+dmSortDir); });
+}
+function dmSort(f){if(dmSortField===f)dmSortDir=dmSortDir==='asc'?'desc':'asc';else{dmSortField=f;dmSortDir='asc';}dmRenderTable();}
+function dmDeleteRecord(sku){dmDb.records=dmDb.records.filter(r=>r.sku!==sku);dmSaveDb();dmToast('Record deleted','info');}
+function dmClearAll(){if(!confirm('Delete all records? This cannot be undone.'))return;dmDb={version:(dmDb.version||1)+1,records:[],lastUpload:null};dmSaveDb();dmToast('Database cleared','error');}
+
+// Backup / Restore
+function dmBackup(){
+  const data={_meta:{app:'SakeFinder.ca',exported:new Date().toISOString(),version:dmDb.version,total:dmDb.records.length},...dmDb};
+  const json=JSON.stringify(data,null,2);
+  try{localStorage.setItem('sakefinder_autobackup',json);}catch(e){}
+  const dataUri='data:application/json;charset=utf-8,'+encodeURIComponent(json);
+  const a=document.createElement('a');
+  a.href=dataUri;
+  a.download='sakefinder-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  dmToast('💾 Backup downloaded — '+dmDb.records.length+' records','success');
+}
+function dmAutoBackup(){
+  try{
+    const data={_meta:{app:'SakeFinder.ca',exported:new Date().toISOString(),version:dmDb.version,total:dmDb.records.length},...dmDb};
+    localStorage.setItem('sakefinder_autobackup',JSON.stringify(data));
+  }catch(e){}
+}
+function dmHandleRestore(inp){if(inp.files[0])dmReadRestore(inp.files[0]);}
+function dmReadRestore(file){
+  const r=new FileReader();
+  r.onload=e=>{try{const d=JSON.parse(e.target.result);if(!d.records||!Array.isArray(d.records))throw 0;dmRestorePayload=d;document.getElementById('dmBtnRestore').disabled=false;document.getElementById('dmRestoreText').textContent='✅ '+file.name+' — '+d.records.length+' records';dmToast(d.records.length+' records ready to restore','info');}catch(err){dmToast('Invalid backup file','error');}};
+  r.readAsText(file);
+}
+function dmRestoreDb(){
+  if(!dmRestorePayload)return;
+  if(!confirm('Restore '+dmRestorePayload.records.length+' records? Current data will be replaced.'))return;
+  dmDb={version:dmRestorePayload.version||1,records:dmRestorePayload.records,lastUpload:dmRestorePayload.lastUpload||new Date().toISOString()};
+  dmSaveDb();dmRestorePayload=null;
+  document.getElementById('dmBtnRestore').disabled=true;
+  document.getElementById('dmRestoreText').textContent='📂 Drop JSON backup here or click';
+  dmToast('Database restored','success');
+}
+
+// Helpers
+function dmEsc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function dmToast(msg,type='info'){
+  const w=document.getElementById('dmToastWrap');
+  const t=document.createElement('div');t.className='dm-toast '+type;
+  t.innerHTML='<span class="dm-toast-dot"></span>'+msg;
+  w.appendChild(t);setTimeout(()=>t.remove(),3200);
+}
+
+// Pre-load demo data if empty
+(function(){
+  try{const r=localStorage.getItem('sakefinder_db');if(r){const d=JSON.parse(r);if(d.version&&d.version>=2)return;}}catch(e){}
+  const demo=[
+    {sku:'SKU-1001',name:'Dassai 23 Junmai Daiginjo',type:'Daiginjo',store:'Willow Park Wines & Spirits',price:'$68.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1002',name:'Dassai 39 Junmai Daiginjo',type:'Daiginjo',store:'Willow Park Wines & Spirits',price:'$44.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1003',name:'Kubota Manju Junmai Daiginjo',type:'Daiginjo',store:"Wa's Japanese Restaurant",price:'$58.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1004',name:'Dassai 23 Junmai Daiginjo',type:'Daiginjo',store:'Highlander Wine & Spirits',price:'$71.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1005',name:'Dassai 23 Junmai Daiginjo',type:'Daiginjo',store:'Kensington Wine Market',price:'$64.99',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1006',name:'Dassai 23 Junmai Daiginjo',type:'Daiginjo',store:'Shokunin Restaurant',price:'$79.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1007',name:'Hakkaisan Junmai Ginjo',type:'Ginjo',store:'Kensington Wine Market',price:'$42.00',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1008',name:'Ozeki Nigori Sake',type:'Nigori',store:'Willow Park Wines & Spirits',price:'$18.50',status:'found',added:new Date().toISOString()},
+    {sku:'SKU-1009',name:'Kuheiji Eau du Désir Junmai Daiginjo',type:'Daiginjo',store:'Kensington Wine Market',price:'$89.00',status:'found',added:new Date().toISOString()},
+  ];
+  localStorage.setItem('sakefinder_db',JSON.stringify({version:2,records:demo,lastUpload:new Date().toISOString()}));
+})();
+
+// Bootstrap: load DB then render initial results
+(async function(){
+  // Always load localStorage first for instant display
+  try { const r = localStorage.getItem('sakefinder_db'); if (r) dmDb = JSON.parse(r); } catch(e) {}
+  doSearch();
+  // Then sync from Supabase if configured
+  if (supaConfigured()) {
+    const ok = await supaFetch();
+    if (ok) {
+      doSearch();
+      dmToast('☁️ Synced ' + dmDb.records.length + ' records from Supabase', 'success');
+    }
+  }
+})();
+
+</script>
+
+<!-- ═══════════════════════════════════════════
+     DATA MANAGER OVERLAY
+     ═══════════════════════════════════════════ -->
+<div id="dmOverlay">
+
+  <!-- Topbar -->
+  <div class="dm-topbar">
+    <a class="logo" href="#" onclick="return false;">
+      <span class="logo-kanji">酒</span>
+      <span class="logo-text">SakeFinder<span class="logo-tld">.ca</span></span>
+    </a>
+    <span class="dm-topbar-title">Data Manager</span>
+    <button class="dm-close-btn" onclick="closeDataManager()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="15 18 9 12 15 6"/></svg>
+      Back to App
+    </button>
+  </div>
+
+  <!-- Scrollable body -->
+  <div class="dm-body">
+    <div class="dm-grid">
+
+      <!-- Stats -->
+      <div class="dm-card dm-card-full">
+        <div class="dm-card-head">
+          <div class="dm-card-icon">📊</div>
+          <h3>Database Overview</h3>
+          <span class="dm-badge dm-badge-green">Live</span>
+        </div>
+        <div class="dm-card-body">
+          <div class="dm-stat-row">
+            <div class="dm-stat-chip"><div class="dm-stat-val" id="dmStatTotal">0</div><div class="dm-stat-lbl">Total Bottles</div></div>
+            <div class="dm-stat-chip"><div class="dm-stat-val" id="dmStatStores">0</div><div class="dm-stat-lbl">Stores</div></div>
+            <div class="dm-stat-chip"><div class="dm-stat-val" id="dmStatLast">—</div><div class="dm-stat-lbl">Last Upload</div></div>
+            <div class="dm-stat-chip"><div class="dm-stat-val" id="dmStatVer">v1</div><div class="dm-stat-lbl">DB Version</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CSV Upload -->
+      <div class="dm-card">
+        <div class="dm-card-head">
+          <div class="dm-card-icon">📄</div>
+          <h3>Upload CSV</h3>
+          <span class="dm-badge dm-badge-gold">Import</span>
+        </div>
+        <div class="dm-card-body">
+          <div class="dm-drop-zone" id="dmCsvZone">
+            <input type="file" id="dmCsvInput" accept=".csv">
+            <span class="dm-drop-icon">🗂️</span>
+            <div class="dm-drop-title">Drop your CSV file here</div>
+            <div class="dm-drop-sub">or click to browse</div>
+            <span class="dm-drop-chip">SKU, Bottle Name — enriched automatically</span>
+          </div>
+          <div id="dmFileTag" style="display:none" class="dm-file-tag">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span class="dm-file-name" id="dmFileName">file.csv</span>
+            <button class="dm-file-close" onclick="dmClearCsv()">✕</button>
+          </div>
+          <div class="dm-progress" id="dmProgress">
+            <div class="dm-progress-lbl"><span id="dmProgressLbl">Searching…</span><span id="dmProgressPct">0%</span></div>
+            <div class="dm-progress-bg"><div class="dm-progress-fill" id="dmProgressFill"></div></div>
+          </div>
+          <div class="dm-preview-wrap" id="dmPreviewWrap">
+            <div class="dm-preview-head">
+              <span class="dm-preview-lbl">CSV Preview — Batch Enrichment</span>
+              <span class="dm-preview-count" id="dmPreviewCount">0 rows</span>
+            </div>
+            <table class="dm-ptable">
+              <thead><tr><th>SKU</th><th>Sake Name</th><th>Type</th><th>Store</th><th>Price</th><th>Status</th></tr></thead>
+              <tbody id="dmPreviewBody"></tbody>
+            </table>
+          </div>
+          <div class="dm-btn-row">
+            <button class="dm-btn dm-btn-primary" id="dmBtnUpload" disabled onclick="dmUploadToDb()">
+              <svg viewBox="0 0 24 24"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+              Upload to Database
+            </button>
+            <button class="dm-btn dm-btn-ghost" onclick="dmClearCsv()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="dm-card">
+        <div class="dm-card-head">
+          <div class="dm-card-icon">💾</div>
+          <h3>Backup &amp; Restore</h3>
+          <span class="dm-badge dm-badge-gold">JSON</span>
+        </div>
+        <div class="dm-card-body">
+          <div class="dm-backup-grid">
+            <div class="dm-backup-box">
+              <span class="dm-backup-icon">⬇️</span>
+              <div class="dm-backup-title">Backup Database</div>
+              <div class="dm-backup-desc">Download the entire database as a JSON file.</div>
+              <button class="dm-btn dm-btn-gold" style="width:100%;justify-content:center;" onclick="dmBackup()">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download JSON
+              </button>
+            </div>
+            <div class="dm-backup-box">
+              <span class="dm-backup-icon">⬆️</span>
+              <div class="dm-backup-title">Restore Database</div>
+              <div class="dm-backup-desc">Upload a JSON backup to restore. Overwrites current data.</div>
+              <div class="dm-restore-drop" id="dmRestoreZone">
+                <input type="file" id="dmRestoreInput" accept=".json" onchange="dmHandleRestore(this)">
+                <div class="dm-restore-text" id="dmRestoreText">📂 Drop JSON backup here or click</div>
+              </div>
+              <button class="dm-btn dm-btn-green" id="dmBtnRestore" disabled onclick="dmRestoreDb()" style="width:100%;justify-content:center;">
+                <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.08"/></svg>
+                Restore Now
+              </button>
+            </div>
+          </div>
+          <div class="dm-btn-row" style="margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.08);">
+            <button class="dm-btn dm-btn-danger" onclick="dmClearAll()">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              Clear All Data
+            </button>
+            <span style="font-family:'DM Mono',monospace;font-size:.58rem;color:rgba(255,255,255,.22);align-self:center;">Backup first!</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Database Table -->
+      <div class="dm-card dm-card-full">
+        <div class="dm-card-head">
+          <div class="dm-card-icon">🗄️</div>
+          <h3>Database Records</h3>
+          <span class="dm-badge dm-badge-green" id="dmRecordBadge">0 records</span>
+        </div>
+        <div class="dm-card-body">
+          <div class="dm-db-controls">
+            <input type="text" class="dm-db-search" id="dmDbSearch" placeholder="Search SKU, name, store…" oninput="dmRenderTable()">
+          </div>
+          <div class="dm-db-wrap">
+            <table class="dm-db-table">
+              <thead>
+                <tr>
+                  <th data-sort="sku"   onclick="dmSort('sku')">SKU</th>
+                  <th data-sort="name"  onclick="dmSort('name')">Sake Name</th>
+                  <th data-sort="type"  onclick="dmSort('type')">Type</th>
+                  <th data-sort="store" onclick="dmSort('store')">Store</th>
+                  <th data-sort="price" onclick="dmSort('price')">Price</th>
+                  <th data-sort="added" onclick="dmSort('added')">Added</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="dmDbBody">
+                <tr><td colspan="7" class="dm-empty-state">No records yet — upload a CSV to begin</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast container (scoped inside overlay) -->
+  <div class="dm-toast-wrap" id="dmToastWrap"></div>
+</div>
+
+</body>
+</html>
